@@ -200,9 +200,9 @@ Modes supported:
 ### 3.5 Automation, Scripting & Remote Control
 
 1. **BeanShell Scripting (`org.beanshell`)**:
-   - JSatTrak embeds a BeanShell console (`desktop.bsh`).
+   - JSatTrak embeds an interactive BeanShell console.
    - Allows users to programmatically interact with internal application objects, run parameter variations, load TLE sets, and export ephemerides without modifying source code.
-2. **Headless Execution (`noGUIscript.bsh`)**:
+2. **Headless Execution (`scripts/noGUIscript.bsh`)**:
    - Capable of running batch propagations, coverage calculations, and image generation in headless/server environments without instantiating the Swing GUI.
 3. **TCP GUI Server (`jguiserver.GuiServer` & `commandclient`)**:
    - Provides a socket-based network interface listening for external commands (e.g. adding satellites, commanding camera angles, triggering passes computation).

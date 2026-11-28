@@ -149,7 +149,7 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         this.geometryService = geometryService;
         this.stationService = stationService;
         setDefaultCloseOperation(HIDE_ON_CLOSE);
-        Icon frameIcon = loadIcon("/icons/logo/JSatTrakLogo_16.png");
+        Icon frameIcon = loadIcon("/icons/logo/JOreSatTrak_logo_16.png");
         if (frameIcon != null) {
             setFrameIcon(frameIcon);
         }

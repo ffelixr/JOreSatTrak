@@ -842,7 +842,7 @@ public class J3DEarthPanel extends javax.swing.JPanel implements J3DEarthCompone
     private void setLookandFeel(JDialog iframe)
     {
         // set icon
-        iframe.setIconImage(Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setIconImage(Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
         ////// SEG 23 March 2009 ///////////////////////////////
         // Check look and feel to see if this JDialog should have a deocrated window
         boolean canBeDecoratedByLAF = UIManager.getLookAndFeel().getSupportsWindowDecorations();

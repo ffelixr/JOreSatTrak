@@ -225,7 +225,7 @@
                             <classpathPrefix>lib/</classpathPrefix>
                         </manifest>
                         <manifestEntries>
-                            <SplashScreen-Image>icons/logo/JSatTrakLogo_128.png</SplashScreen-Image>
+                            <SplashScreen-Image>icons/logo/JOreSatTrak_logo_128.png</SplashScreen-Image>
                         </manifestEntries>
                     </archive>
                 </configuration>
