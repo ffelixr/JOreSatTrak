@@ -136,8 +136,8 @@ import org.orekit.data.ZipJarCrawler;
  * @author Shawn E. Gano, shawn@gano.name
  */
 public class JSatTrak extends javax.swing.JFrame implements InternalFrameListener, WindowListener, Serializable {
-    private String versionStringJOreSatTrak = "Version 0.1";
-    private String versionString = "Version 4.2.3  (31 August 2021)"; // Version of app
+    private String versionStringJOreSatTrak = "Version 0.1 (29 November 2026)";
+    private String versionString = "Version 4.2.3  (31 August 2021)";
 
     // hastable to store all the statelites currently being processed
     private Hashtable<String, AbstractSatellite> satHash = new Hashtable<String, AbstractSatellite>();
@@ -286,7 +286,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
         // set icon
         super.setIconImage(
-                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JSatTrakLogo_32.png")));
+                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JOreSatTrak_logo_32.png")));
 
         // ini GUI
         initComponents();
@@ -316,7 +316,8 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         // add it to the internal Frame
         satListInternalFrame.setContentPane(objListPanel);
 
-        // Initialize Ground Station repository and Live Awareness coordinators before initial map creation
+        // Initialize Ground Station repository and Live Awareness coordinators before
+        // initial map creation
         this.groundStationCatalogRepository = GroundStationCatalogRepository.createDefault();
         AwarenessSettingsStore awarenessSettingsStore = AwarenessSettingsStore.createDefault();
         this.liveAwarenessService = LiveAwarenessService.createDefault(
@@ -906,7 +907,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         satListInternalFrame.setResizable(true);
         satListInternalFrame.setTitle("Object List"); // NOI18N
         satListInternalFrame
-                .setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png"))); // NOI18N
+                .setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png"))); // NOI18N
         satListInternalFrame.setVisible(true);
 
         javax.swing.GroupLayout satListInternalFrameLayout = new javax.swing.GroupLayout(
@@ -1489,7 +1490,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(305 + 35, 335 + 115); // w, h
         iframe.setLocation(15, 20);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // save frame
         propPanel.setInternalFrame(iframe);
@@ -1546,13 +1547,29 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     private void aboutMenuItemActionPerformed(java.awt.event.ActionEvent evt)// GEN-FIRST:event_aboutMenuItemActionPerformed
     {// GEN-HEADEREND:event_aboutMenuItemActionPerformed
      // Show about menu
-        AboutDialog ad = new AboutDialog(versionString, this, gov.nasa.worldwind.Version.getVersion());
-        // System.out.println("V:" + gov.nasa.worldwind.Version.getVersion() );
+        AboutDialog ad = new AboutDialog(versionStringJOreSatTrak, this, gov.nasa.worldwind.Version.getVersion(),
+                getOrekitVersion());
 
         setLookandFeel(ad);
 
         ad.setVisible(true);
     }// GEN-LAST:event_aboutMenuItemActionPerformed
+
+    private String getOrekitVersion() {
+        try (java.io.InputStream in = getClass()
+                .getResourceAsStream("/META-INF/maven/org.orekit/orekit/pom.properties")) {
+            if (in != null) {
+                java.util.Properties props = new java.util.Properties();
+                props.load(in);
+                String version = props.getProperty("version");
+                if (version != null && !version.isBlank()) {
+                    return "Orekit " + version.trim();
+                }
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        return "Orekit";
+    }
 
     private void localTimeZoneCheckBoxActionPerformed(java.awt.event.ActionEvent evt) {// GEN-FIRST:event_localTimeZoneCheckBoxActionPerformed
 
@@ -1860,7 +1877,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(600, 350);
         iframe.setLocation(5, 5);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // add close action listener -- to remove window from hash
         iframe.addInternalFrameListener(this);
@@ -1900,7 +1917,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setContentPane(newPanel);
         iframe.setSize(450, 470);
         iframe.setLocation(25, 25);
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
         iframe.addInternalFrameListener(this);
         iframe.setVisible(true);
         mainDesktopPane.add(iframe);
@@ -1913,7 +1930,8 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     }
 
     /**
-     * Opens or reconfigures a 3D Earth Window in Ground Station to Satellite viewport mode
+     * Opens or reconfigures a 3D Earth Window in Ground Station to Satellite
+     * viewport mode
      * for the specified Ground Station and Satellite.
      *
      * @param gsName  Ground Station name
@@ -1975,7 +1993,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         Point p = this.getLocation();
         iframe.setLocation(p.x + 15, p.y + 95);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // iframe.pack(); // makes wwj slow
 
@@ -2031,7 +2049,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
         // set icon
         iframe.setIconImage(
-                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         ////// SEG 23 March 2009 ///////////////////////////////
         // Check look and feel to see if this JDialog should have a deocrated window
@@ -2144,7 +2162,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         }
         boolean refresh3dGnss = gnssAwarenessService != null
                 && (lastGnssEpochMillis == Long.MIN_VALUE
-                || gnssAwarenessService.hasCrossedNoticeBoundary(lastGnssEpochMillis, simEpochMillis));
+                        || gnssAwarenessService.hasCrossedNoticeBoundary(lastGnssEpochMillis, simEpochMillis));
         lastGnssEpochMillis = simEpochMillis;
         for (J3DEarthPanel threeDPanel : threeDWindowVec) {
             threeDPanel.setMJD(currentJulianDate.getMJD());
@@ -2277,7 +2295,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setContentPane(newPanel); // set contents pane
         iframe.setSize(375, 230); // set size w,h
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         iframe.setVisible(true);
         addInternalFrame(iframe);
@@ -2389,7 +2407,8 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
             panel = new JCreateMovieDialog(this, false,
                     (J2DEarthPanel) mainDesktopPane.getSelectedFrame().getContentPane(), this);
-        } else if (mainDesktopPane.getSelectedFrame().getContentPane() instanceof J2DPolarEarthPanel) { // if a 2d polar window
+        } else if (mainDesktopPane.getSelectedFrame().getContentPane() instanceof J2DPolarEarthPanel) { // if a 2d polar
+                                                                                                        // window
 
             panel = new JCreateMovieDialog(this, false,
                     mainDesktopPane.getSelectedFrame().getContentPane(), this,
@@ -2450,7 +2469,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(530 + 35, 330 + 85); // w,h
         iframe.setLocation(10, 10);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         coverageBrowser.setIframe(iframe);
 
@@ -2515,7 +2534,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(400 + 105, 320 + 55); // w,h
         iframe.setLocation(10, 10);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // add close action listener -- to remove window from hash
         iframe.addInternalFrameListener(this);
@@ -2564,7 +2583,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(261, 380); // w,h
         iframe.setLocation(5, 5);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // add close action listener -- to remove window from hash
         iframe.addInternalFrameListener(this);
@@ -2752,7 +2771,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setLocation(xloc, yloc); // set starting loc
 
         // add default icon
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         iframe.setVisible(true);
 
@@ -2987,7 +3006,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setSize(605, 377 + 30); // w, h
         iframe.setLocation(pt.x + 15, pt.y + 20);
 
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
 
         // save frame
         propPanel.setInternalFrame(iframe);
@@ -3017,7 +3036,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         iframe.setContentPane(propPanel);
         iframe.setSize(620, 410);
         iframe.setLocation(pt.x + 15, pt.y + 20);
-        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+        iframe.setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
         propPanel.setInternalFrame(iframe);
         iframe.addInternalFrameListener(this);
         iframe.setVisible(true);
@@ -3925,6 +3944,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
      */
     public static void main(final String args[]) {
         jsattrak.utilities.Console.install();
+        final SplashAnimator splashAnimator = (args.length == 0) ? SplashAnimator.start() : null;
 
         try {
             System.out.println("[JOreSatTrak] Starting Orekit initialization...");
@@ -3942,8 +3962,14 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                         JSatTrak app = new JSatTrak();
                         System.out.println("[JOreSatTrak] Setting frame visible...");
                         app.setVisible(true);
+                        if (splashAnimator != null) {
+                            splashAnimator.stop();
+                        }
                         System.out.println("[JOreSatTrak] Application window shown.");
                     } catch (Throwable t) {
+                        if (splashAnimator != null) {
+                            splashAnimator.stop();
+                        }
                         System.err.println("[JOreSatTrak] Uncaught exception during startup:");
                         t.printStackTrace();
                     }
@@ -3991,7 +4017,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     private void setLookandFeel(JDialog iframe) {
         // set icon
         iframe.setIconImage(
-                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JSatTrakLogo_16.png")));
+                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png")));
         ////// SEG 23 March 2009 ///////////////////////////////
         // Check look and feel to see if this JDialog should have a deocrated window
         boolean canBeDecoratedByLAF = UIManager.getLookAndFeel().getSupportsWindowDecorations();
@@ -4505,7 +4531,8 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 updateIfPresent,
                 currentJulianDate.getJulianDate(),
                 prop -> objListPanel.addSat2List(prop),
-                refreshUi ? this::updateTime : () -> {});
+                refreshUi ? this::updateTime : () -> {
+                });
     }
 
     private void openPayloadTleImportDialog(LaunchRecord launch) {

@@ -147,7 +147,7 @@ public class JSatBrowserInternalFrame extends javax.swing.JInternalFrame
         setMaximizable(true);
         setResizable(true);
         setTitle("Satellite Browser");
-        setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png"))); // NOI18N
+        setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png"))); // NOI18N
 
         outsidePanel.setLayout(new java.awt.BorderLayout());
 

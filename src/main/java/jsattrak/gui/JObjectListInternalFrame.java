@@ -132,7 +132,7 @@ public class JObjectListInternalFrame extends javax.swing.JInternalFrame
         setMaximizable(true);
         setResizable(true);
         setTitle("Object List");
-        setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JSatTrakLogo_16.png"))); // NOI18N
+        setFrameIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/logo/JOreSatTrak_logo_16.png"))); // NOI18N
         setPreferredSize(new java.awt.Dimension(269, 331));
 
         removeSatButton.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/other/Delete16.gif"))); // NOI18N

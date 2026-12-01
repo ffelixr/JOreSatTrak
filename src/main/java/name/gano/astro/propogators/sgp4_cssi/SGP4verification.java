@@ -52,13 +52,13 @@ public class SGP4verification
         SGP4unit.Gravconsttype gravconsttype = SGP4unit.Gravconsttype.wgs72;
         
         // tle verification file (with extra start, stop, timestep params on line 2)
-        String verTLEfile = "sgp4-ver.tle"; // sgp4-ver.tle shawn_ver.tle
+        String verTLEfile = "src/test/resources/sgp4/sgp4-ver.tle"; // sgp4-ver.tle shawn_ver.tle
 
         // output results to this file
         String javaResults = "java_sgp4_ver.out";
 
         // comparison file, cpp results
-        String cppResultsFile = "tcppver.out";
+        String cppResultsFile = "src/test/resources/sgp4/tcppver.out";
 
         // internal variables -------------------------
         double[] ro = new double[3];

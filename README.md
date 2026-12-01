@@ -1,5 +1,7 @@
 # JOreSatTrak - (Work in Progress - No fully functional yet)
 
+<img src="graphics_source/JOreSatTrak_logo.png" alt="JOreSatTrak Logo" width="240">
+
 **JOreSatTrak** is an open-source satellite tracking, orbit propagation, and visualization application. It is an independent fork of the original **[JSatTrak](http://www.gano.name/shawn/JSatTrak)** application created by **Shawn E. Gano**, modernized to integrate the **[Orekit](https://www.orekit.org/)** space dynamics library alongside modern Java tooling.
 
 ---
@@ -15,9 +17,9 @@
 ## License
 
 This software is distributed under the terms of the **Apache License, Version 2.0**.
-See [LICENSE](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/LICENSE) for the full license text.
+See [LICENSE](LICENSE) for the full license text.
 
-Third-party software libraries and their respective copyright notices and licenses are documented in [NOTICE](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/NOTICE).
+Third-party software libraries and their respective copyright notices and licenses are documented in [NOTICE](NOTICE).
 
 ---
 
@@ -45,12 +47,17 @@ This fork introduces significant modernization over the original JSatTrak:
 4. **Modern Java Tooling**: Full Apache Maven build lifecycle targeting Java 17 (`maven.compiler.release=17`), deprecation cleanup, and compatibility with modern JDKs (Java 17, 21+).
 5. **2D Polar Projection Window**: Added a dedicated Azimuthal Equidistant 2D Polar Projection view (**Windows -> New 2D Polar Window**) supporting North Pole, South Pole, and Dual-Pole (North & South) modes, with vector landmass coastlines, concentric polar lat/lon grids, solar terminator shading, and continuous high-latitude ground track and footprint rendering across the poles and the $\pm 180^\circ$ meridian.
 6. **3D Ground Station-to-Satellite Viewport**: Added a first-person 3D observer camera mode (**Camera Following -> Ground Station to Sat** in 3D View Properties, or **3D GS->Sat View** in the Tracking Tool) that anchors the camera at a Ground Station and dynamically tracks a target Satellite with an antenna/telescope boresight HUD (reticle, cardinal compass markers, $0^\circ$ horizon and elevation-mask rings, live AER telemetry, horizon clamping, and interactive FOV zoom and angular offset controls).
+7. **Live Situational Awareness Hub**: Added an integrated **Live Awareness** workspace (`LiveAwarenessInternalFrame`) with configurable **Live Data Sources** (`LiveDataSourcesDialog`) and synchronized 2D, 2D Polar, and 3D map overlays:
+   - **Upcoming Global Launches**: Live orbital launch feed (Launch Library 2), launch urgency tracking, clustered pad markers on map overlays, and payload TLE matching/import into the active satellite list.
+   - **GNSS Constellation Status**: Real-time satellite health and status monitoring across GNSS constellations (combining broadcast navigation health, operator advisories such as NAVCEN/GSC, and manual status overrides) with constellation map overlays.
+   - **GNSS Geometry & DOP**: Satellite skyplot visualization, GDOP/PDOP/HDOP/VDOP/TDOP time-series charts, and global 2D DOP heatmap overlays.
+   - **GNSS Reference Stations**: Reference station network catalog (IGS, NOAA CORS, BKG), RINEX observation loading with Single-Point Positioning (SPP) and C/N0 measurement inspection, and regional C/N0 interference anomaly scanning.
 
 ---
 
 ## Project Dependencies
 
-The project is built with **Apache Maven** (`pom.xml`) targeting **Java 17+**. Dependencies are resolved from Maven Central and the self-contained in-project local Maven repository ([`repo/`](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/repo)) for offline/reproducible builds:
+The project is built with **Apache Maven** (`pom.xml`) targeting **Java 17+**. Dependencies are resolved from Maven Central and the self-contained in-project local Maven repository ([`repo/`](repo/)) for offline/reproducible builds:
 
 | Library | Version | Source | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -93,9 +100,9 @@ NASA WorldWind Java (WWJ 2.2.1) and JogAmp JOGL (2.6.0) rely on native OpenGL bi
 
 ## Documentation
 
-- **[System Architecture](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/doc/architecture.md)**: Detailed breakdown of subsystems, data flows, and design patterns.
-- **[Component Reference](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/doc/components.md)**: Index of key classes and modules.
-- **[Original Notes](file:///Users/ffelix/Movistar%20Cloud/Workspaces/Java/JSatTrak/doc/original_jsattrak/README.txt)**: Historical notes and references from the original JSatTrak distribution.
+- **[System Architecture](doc/architecture.md)**: Detailed breakdown of subsystems, data flows, and design patterns.
+- **[Component Reference](doc/components.md)**: Index of key classes and modules.
+- **[Original Notes](doc/original_jsattrak/README.txt)**: Historical notes and references from the original JSatTrak distribution.
 
 ---
 
