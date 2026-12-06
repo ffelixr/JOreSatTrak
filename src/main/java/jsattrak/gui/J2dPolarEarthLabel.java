@@ -402,6 +402,12 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
             }
             return projectLatLonToDiscs(latDeg, lonDeg, discs);
         };
+        polarPanel.getIonosphereHeatmapRenderer().paintObserverIpps(
+                g2,
+                polarPanel.getGnssIonosphereService(),
+                polarPanel.isShowIonosphereHeatmap(),
+                new Rectangle(0, 0, w, h),
+                projector);
         polarPanel.getGnssStationsOverlayRenderer().paintServiceOverlay(
                 g2,
                 polarPanel.getGnssStationService(),
@@ -424,6 +430,15 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
                 g2,
                 polarPanel.getGnssGeometryService(),
                 polarPanel.isShowGnssDopHeatmap(),
+                new Rectangle(0, 0, w, h));
+        boolean dopLegendVisible = polarPanel.getGnssGeometryService() != null
+                && polarPanel.isShowGnssDopHeatmap()
+                && polarPanel.getGnssGeometryService().isMapOverlayEnabled();
+        polarPanel.getIonosphereHeatmapRenderer().paintColorScaleAndProvenanceLegend(
+                g2,
+                polarPanel.getGnssIonosphereService(),
+                polarPanel.isShowIonosphereHeatmap(),
+                dopLegendVisible,
                 new Rectangle(0, 0, w, h));
     }
 
@@ -519,7 +534,7 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
             drawSunTerminatorPolar(g2, discCircle, poleSign, projCx, projCy, radius, maxAng);
         }
 
-        // 3b. Draw GNSS DOP heatmap clipped cleanly inside polar disc
+        // 3b. Draw GNSS DOP & Ionosphere heatmaps clipped cleanly inside polar disc
         if (polarPanel != null && polarPanel.getGnssGeometryService() != null)
         {
             long simEpochMillis = currentTime != null ? currentTime.getTimeInMillis() : System.currentTimeMillis();
@@ -527,6 +542,22 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
                     g2,
                     polarPanel.getGnssGeometryService(),
                     polarPanel.isShowGnssDopHeatmap(),
+                    simEpochMillis,
+                    poleSign,
+                    discCx,
+                    discCy,
+                    radius,
+                    projCx,
+                    projCy,
+                    maxAng);
+        }
+        if (polarPanel != null && polarPanel.getGnssIonosphereService() != null)
+        {
+            long simEpochMillis = currentTime != null ? currentTime.getTimeInMillis() : System.currentTimeMillis();
+            polarPanel.getIonosphereHeatmapRenderer().paintPolarDiscHeatmap(
+                    g2,
+                    polarPanel.getGnssIonosphereService(),
+                    polarPanel.isShowIonosphereHeatmap(),
                     simEpochMillis,
                     poleSign,
                     discCx,

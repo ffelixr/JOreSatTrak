@@ -324,11 +324,23 @@ public class GnssGeometryService implements AwarenessFeed {
     // ---- Point, 24h Series & Spatial Grid Computations ----
 
     public GnssDopSolution computePointSolution(long simEpochMillis) {
+        GnssDopSolution result = computePointSolutionForObserver(this.observer, simEpochMillis);
+        this.latestPointSolution = result;
+        return result;
+    }
+
+    /**
+     * Pure read-only point DOP and sky visibility query for an arbitrary observer and epoch.
+     * Shares the exact candidate-resolution logic of {@link #computePointSolution(long)} without
+     * mutating {@code latestPointSolution} or notifying geometry listeners.
+     */
+    public GnssDopSolution computePointSolutionForObserver(GnssObserverPosition customObserver, long simEpochMillis) {
+        GnssObserverPosition effectiveObserver = customObserver != null ? customObserver : this.observer;
         GnssEphemerisProvider.ResolvedEpochSnapshot snap =
                 ephemerisProvider.resolveSatellitesAtEpoch(simEpochMillis, awarenessService);
         GnssDopSolution raw = GnssDopCalculator.computePointDop(
                 simEpochMillis,
-                this.observer,
+                effectiveObserver,
                 this.elevationMaskDeg,
                 this.includeNonOperational,
                 snap.candidates());
@@ -348,7 +360,7 @@ public class GnssGeometryService implements AwarenessFeed {
         } else {
             effectiveSummary = raw.orbitSource();
         }
-        GnssDopSolution result = new GnssDopSolution(
+        return new GnssDopSolution(
                 raw.epochMillis(),
                 raw.observer(),
                 raw.elevationMaskDeg(),
@@ -363,8 +375,6 @@ public class GnssGeometryService implements AwarenessFeed {
                 raw.visibleByConstellation(),
                 raw.skyPoints(),
                 effectiveSummary);
-        this.latestPointSolution = result;
-        return result;
     }
 
     public GnssDopSolution getLatestPointSolution() {

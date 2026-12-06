@@ -37,10 +37,20 @@ public class AwarenessSettingsStoreTest {
         assertEq(true, defaultTleSources.get(1).isEnabled());
         assertEq(15, new DataSourceConfig().getRefreshIntervalMinutes());
         for (DataSourceConfig defaultSource : defaults.getSources()) {
-            int expectedMinutes = (defaultSource.getFeedCategory() == DataSourceConfig.FeedCategory.GNSS_CATALOG
-                    || defaultSource.getFeedCategory() == DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE
-                    || defaultSource.getFeedCategory() == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG)
-                    ? 1440 : 15;
+            DataSourceConfig.FeedCategory cat = defaultSource.getFeedCategory();
+            int expectedMinutes;
+            if (cat == DataSourceConfig.FeedCategory.GNSS_CATALOG
+                    || cat == DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE
+                    || cat == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG) {
+                expectedMinutes = 1440;
+            } else if (cat == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE) {
+                expectedMinutes = 360;
+            } else if (cat == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
+                    || cat == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES) {
+                expectedMinutes = 30;
+            } else {
+                expectedMinutes = 15;
+            }
             assertEq(expectedMinutes, defaultSource.getRefreshIntervalMinutes());
         }
 
@@ -138,7 +148,9 @@ public class AwarenessSettingsStoreTest {
         assertEquals(1, defaults.getEnabledSourcesByCategory(DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE).size());
         assertEquals(1, defaults.getEnabledSourcesByCategory(DataSourceConfig.FeedCategory.GNSS_BROADCAST_NAV).size());
         assertEquals(4, defaults.getEnabledSourcesByCategory(DataSourceConfig.FeedCategory.GNSS_OPERATOR_STATUS).size());
-        assertTrue(defaults.getSources().stream().allMatch(s -> s.getAuthMode() == AuthMode.NONE));
+        assertTrue(defaults.getSources().stream()
+                .filter(DataSourceConfig::isEnabled)
+                .allMatch(s -> s.getAuthMode() == AuthMode.NONE));
     }
 
     @Test

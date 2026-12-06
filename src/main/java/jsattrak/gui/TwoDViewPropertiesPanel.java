@@ -71,6 +71,7 @@ public class TwoDViewPropertiesPanel extends javax.swing.JPanel implements java.
         showGnssConstellationsCheckBox.setSelected( j2dpanel.isShowGnssConstellations() );
         showGnssDopHeatmapCheckBox.setSelected( j2dpanel.isShowGnssDopHeatmap() );
         showGnssStationsCheckBox.setSelected( j2dpanel.isShowGnssStations() );
+        showIonosphereHeatmapCheckBox.setSelected( j2dpanel.isShowIonosphereHeatmap() );
         
 //        if(j2dpanel.getImageMapNum() == 0)
 //        {
@@ -158,6 +159,7 @@ public class TwoDViewPropertiesPanel extends javax.swing.JPanel implements java.
         showGnssConstellationsCheckBox = new javax.swing.JCheckBox();
         showGnssDopHeatmapCheckBox = new javax.swing.JCheckBox();
         showGnssStationsCheckBox = new javax.swing.JCheckBox();
+        showIonosphereHeatmapCheckBox = new javax.swing.JCheckBox();
         jLabel1 = new javax.swing.JLabel();
         zoomIncrementTextField = new javax.swing.JTextField();
         fastImageScalingRadioButton = new javax.swing.JRadioButton();
@@ -256,6 +258,11 @@ public class TwoDViewPropertiesPanel extends javax.swing.JPanel implements java.
         showGnssStationsCheckBox.setSelected(true);
         showGnssStationsCheckBox.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
         showGnssStationsCheckBox.setMargin(new java.awt.Insets(0, 0, 0, 0));
+
+        showIonosphereHeatmapCheckBox.setText("Show Ionosphere Heatmap");
+        showIonosphereHeatmapCheckBox.setSelected(true);
+        showIonosphereHeatmapCheckBox.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        showIonosphereHeatmapCheckBox.setMargin(new java.awt.Insets(0, 0, 0, 0));
 
         jLabel1.setText("Zoom Increment Factor:");
 
@@ -644,7 +651,8 @@ public class TwoDViewPropertiesPanel extends javax.swing.JPanel implements java.
                                             .addComponent(showUpcomingLaunchesCheckBox)
                                             .addComponent(showGnssConstellationsCheckBox)
                                             .addComponent(showGnssDopHeatmapCheckBox)
-                                            .addComponent(showGnssStationsCheckBox))))
+                                            .addComponent(showGnssStationsCheckBox)
+                                            .addComponent(showIonosphereHeatmapCheckBox))))
                                 .addGap(6, 6, 6))
                             .addGroup(layout.createSequentialGroup()
                                 .addContainerGap()
@@ -681,6 +689,8 @@ public class TwoDViewPropertiesPanel extends javax.swing.JPanel implements java.
                 .addComponent(showGnssDopHeatmapCheckBox)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(showGnssStationsCheckBox)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(showIonosphereHeatmapCheckBox)
                 .addGap(12, 12, 12)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel1)
@@ -930,6 +940,7 @@ private void imageBrowseButtonActionPerformed(java.awt.event.ActionEvent evt) {/
     private javax.swing.JCheckBox showGnssConstellationsCheckBox;
     private javax.swing.JCheckBox showGnssDopHeatmapCheckBox;
     private javax.swing.JCheckBox showGnssStationsCheckBox;
+    private javax.swing.JCheckBox showIonosphereHeatmapCheckBox;
     private javax.swing.JCheckBox showUpcomingLaunchesCheckBox;
     private javax.swing.JRadioButton smoothScalingRadioButton;
     private javax.swing.JButton sunColorButton;
@@ -951,6 +962,7 @@ private void imageBrowseButtonActionPerformed(java.awt.event.ActionEvent evt) {/
         j2dpanel.setShowGnssConstellations( showGnssConstellationsCheckBox.isSelected() );
         j2dpanel.setShowGnssDopHeatmap( showGnssDopHeatmapCheckBox.isSelected() );
         j2dpanel.setShowGnssStations( showGnssStationsCheckBox.isSelected() );
+        j2dpanel.setShowIonosphereHeatmap( showIonosphereHeatmapCheckBox.isSelected() );
         
 //        if(blueMarbleImageRadioButton.isSelected() )
 //        {

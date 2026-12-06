@@ -12,6 +12,7 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,8 @@ public class AwarenessSettingsStore {
         List<DataSourceConfig> sources = new ArrayList<>(settings.getSources());
         int schemaVersion = settings.getSchemaVersion();
         boolean isPreGnssSchema = schemaVersion < 2;
-        boolean isPreGnssStationsSchema = schemaVersion < AwarenessSettings.CURRENT_SCHEMA_VERSION;
+        boolean isPreGnssStationsSchema = schemaVersion < 3;
+        boolean isPreIonosphereSchema = schemaVersion < AwarenessSettings.CURRENT_SCHEMA_VERSION;
         boolean hasAnyGnssSource = sources.stream().anyMatch(s -> s.getFeedCategory() != null
                 && s.getFeedCategory().name().startsWith("GNSS_"));
         if (isPreGnssSchema && !hasAnyGnssSource) {
@@ -87,6 +89,20 @@ public class AwarenessSettingsStore {
                 if ((def.getFeedCategory() == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG && !hasStationCatalog)
                         || (def.getFeedCategory() == DataSourceConfig.FeedCategory.GNSS_OBSERVATION_ARCHIVE && !hasObsArchive)) {
                     sources.add(def);
+                }
+            }
+        }
+        if (isPreIonosphereSchema) {
+            Set<String> existingIds = new HashSet<>();
+            for (DataSourceConfig existing : sources) {
+                if (existing != null && existing.getId() != null) {
+                    existingIds.add(existing.getId());
+                }
+            }
+            for (DataSourceConfig def : AwarenessSettings.createDefaultIonosphereSources()) {
+                if (!existingIds.contains(def.getId())) {
+                    sources.add(def);
+                    existingIds.add(def.getId());
                 }
             }
         }
