@@ -66,6 +66,7 @@ public class J2DPolarEarthPanelSave implements Serializable
     private Boolean showGnssConstellations = Boolean.TRUE;
     private Boolean showGnssDopHeatmap = Boolean.TRUE;
     private Boolean showGnssStations = Boolean.TRUE;
+    private Boolean showIonosphereHeatmap = Boolean.TRUE;
 
     public J2DPolarEarthPanelSave()
     {
@@ -110,6 +111,7 @@ public class J2DPolarEarthPanelSave implements Serializable
         this.showGnssConstellations = Boolean.valueOf(panel.isShowGnssConstellations());
         this.showGnssDopHeatmap = Boolean.valueOf(panel.isShowGnssDopHeatmap());
         this.showGnssStations = Boolean.valueOf(panel.isShowGnssStations());
+        this.showIonosphereHeatmap = Boolean.valueOf(panel.isShowIonosphereHeatmap());
     }
 
     public Boolean getShowUpcomingLaunches()
@@ -163,6 +165,21 @@ public class J2DPolarEarthPanelSave implements Serializable
     }
 
     public static boolean resolveShowGnssStationsDefault(Boolean saved)
+    {
+        return saved == null || saved.booleanValue();
+    }
+
+    public Boolean getShowIonosphereHeatmap()
+    {
+        return showIonosphereHeatmap;
+    }
+
+    public void setShowIonosphereHeatmap(Boolean showIonosphereHeatmap)
+    {
+        this.showIonosphereHeatmap = showIonosphereHeatmap;
+    }
+
+    public static boolean resolveShowIonosphereHeatmapDefault(Boolean saved)
     {
         return saved == null || saved.booleanValue();
     }
@@ -221,6 +238,7 @@ public class J2DPolarEarthPanelSave implements Serializable
         newPanel.setShowGnssConstellations(resolveShowGnssDefault(showGnssConstellations));
         newPanel.setShowGnssDopHeatmap(resolveShowGnssDopHeatmapDefault(showGnssDopHeatmap));
         newPanel.setShowGnssStations(resolveShowGnssStationsDefault(showGnssStations));
+        newPanel.setShowIonosphereHeatmap(resolveShowIonosphereHeatmapDefault(showIonosphereHeatmap));
         newPanel.repaint();
     }
 }

@@ -82,6 +82,7 @@ public class J2DEarthPanelSave implements Serializable
     private Boolean showGnssConstellations = Boolean.TRUE;
     private Boolean showGnssDopHeatmap = Boolean.TRUE;
     private Boolean showGnssStations = Boolean.TRUE;
+    private Boolean showIonosphereHeatmap = Boolean.TRUE;
 
     // renderable objects
     Vector<JSatTrakRenderable> renderableObjects; //added 21 March 2009 -- bug to save coverage anaylsis and other renderables
@@ -139,6 +140,7 @@ public class J2DEarthPanelSave implements Serializable
         showGnssConstellations = Boolean.valueOf(panel.isShowGnssConstellations());
         showGnssDopHeatmap = Boolean.valueOf(panel.isShowGnssDopHeatmap());
         showGnssStations = Boolean.valueOf(panel.isShowGnssStations());
+        showIonosphereHeatmap = Boolean.valueOf(panel.isShowIonosphereHeatmap());
          
     } // J2DEarthPanelSave constructor
 
@@ -193,6 +195,21 @@ public class J2DEarthPanelSave implements Serializable
     }
 
     public static boolean resolveShowGnssStationsDefault(Boolean saved)
+    {
+        return saved == null || saved.booleanValue();
+    }
+
+    public Boolean getShowIonosphereHeatmap()
+    {
+        return showIonosphereHeatmap;
+    }
+
+    public void setShowIonosphereHeatmap(Boolean showIonosphereHeatmap)
+    {
+        this.showIonosphereHeatmap = showIonosphereHeatmap;
+    }
+
+    public static boolean resolveShowIonosphereHeatmapDefault(Boolean saved)
     {
         return saved == null || saved.booleanValue();
     }
@@ -258,6 +275,7 @@ public class J2DEarthPanelSave implements Serializable
         newPanel.setShowGnssConstellations(resolveShowGnssDefault(showGnssConstellations));
         newPanel.setShowGnssDopHeatmap(resolveShowGnssDopHeatmapDefault(showGnssDopHeatmap));
         newPanel.setShowGnssStations(resolveShowGnssStationsDefault(showGnssStations));
+        newPanel.setShowIonosphereHeatmap(resolveShowIonosphereHeatmapDefault(showIonosphereHeatmap));
 
     }  
 } //J2DEarthPanelSave class

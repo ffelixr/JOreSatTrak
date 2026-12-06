@@ -50,9 +50,12 @@ import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.GnssStateListener;
 import jsattrak.awareness.gnss.geometry.GnssGeometryListener;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
 import jsattrak.awareness.gnss.map.GnssDopHeatmap2DRenderer;
 import jsattrak.awareness.gnss.map.GnssOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.GnssStationsOverlay2DRenderer;
+import jsattrak.awareness.gnss.map.IonosphereHeatmap2DRenderer;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.map.LaunchOverlay2DRenderer;
@@ -78,6 +81,7 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private transient JCheckBoxMenuItem gnssConstellationsMenuItem;
     private transient JCheckBoxMenuItem gnssDopHeatmapMenuItem;
     private transient JCheckBoxMenuItem gnssStationsMenuItem;
+    private transient JCheckBoxMenuItem ionosphereHeatmapMenuItem;
 
     private transient JToggleButton zoomInToggleButton;
     private transient JToggleButton zoomOutToggleButton;
@@ -93,6 +97,7 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private boolean showGnssConstellations = true;
     private boolean showGnssDopHeatmap = true;
     private boolean showGnssStations = true;
+    private boolean showIonosphereHeatmap = true;
     private transient LiveAwarenessService awarenessService;
     private transient AwarenessStateListener awarenessListener;
     private transient LaunchOverlay2DRenderer overlayRenderer = new LaunchOverlay2DRenderer();
@@ -105,6 +110,9 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private transient GnssStationService gnssStationService;
     private transient GnssStationListener gnssStationListener;
     private transient GnssStationsOverlay2DRenderer gnssStationsOverlayRenderer = new GnssStationsOverlay2DRenderer();
+    private transient GnssIonosphereService gnssIonosphereService;
+    private transient IonosphereListener gnssIonosphereListener;
+    private transient IonosphereHeatmap2DRenderer ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
 
     public J2DPolarEarthPanel()
     {
@@ -208,6 +216,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
                 {
                     setShowGnssStations(gnssStationsMenuItem.isSelected());
                 }
+                else if (src == ionosphereHeatmapMenuItem)
+                {
+                    setShowIonosphereHeatmap(ionosphereHeatmapMenuItem.isSelected());
+                }
                 else if (src == moreOptionsMenu)
                 {
                     if (getApp() != null)
@@ -262,6 +274,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
         gnssStationsMenuItem = new JCheckBoxMenuItem("GNSS Reference Stations", showGnssStations);
         gnssStationsMenuItem.addActionListener(menuListener);
         overlaysMenu.add(gnssStationsMenuItem);
+
+        ionosphereHeatmapMenuItem = new JCheckBoxMenuItem("Ionosphere Heatmap", showIonosphereHeatmap);
+        ionosphereHeatmapMenuItem.addActionListener(menuListener);
+        overlaysMenu.add(ionosphereHeatmapMenuItem);
         popup.add(overlaysMenu);
 
         popup.addSeparator();
@@ -427,6 +443,15 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
             }
 
             double[] ll = polarLabel.findLLFromScreenXY(pt.x, pt.y);
+            if (J2DPolarEarthPanel.this.getToolTipText() == null && ll != null && gnssIonosphereService != null)
+            {
+                String tip = getIonosphereHeatmapRenderer().formatHoverTooltip(
+                        gnssIonosphereService, showIonosphereHeatmap, ll[0], ll[1]);
+                if (tip != null)
+                {
+                    setToolTipText(tip);
+                }
+            }
             if (ll != null)
             {
                 String ns = ll[0] >= 0 ? "N" : "S";
@@ -526,6 +551,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
         if (gnssStationsMenuItem != null)
         {
             gnssStationsMenuItem.setSelected(showGnssStations);
+        }
+        if (ionosphereHeatmapMenuItem != null)
+        {
+            ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
         }
         if (northPoleMenu == null)
         {
@@ -1097,5 +1126,63 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
             gnssStationsOverlayRenderer = new GnssStationsOverlay2DRenderer();
         }
         return gnssStationsOverlayRenderer;
+    }
+
+    public boolean isShowIonosphereHeatmap()
+    {
+        return showIonosphereHeatmap;
+    }
+
+    public void setShowIonosphereHeatmap(boolean show)
+    {
+        this.showIonosphereHeatmap = show;
+        if (ionosphereHeatmapMenuItem != null)
+        {
+            ionosphereHeatmapMenuItem.setSelected(show);
+        }
+        if (polarLabel != null)
+        {
+            polarLabel.repaint();
+        }
+    }
+
+    public void setGnssIonosphereService(GnssIonosphereService service)
+    {
+        if (this.gnssIonosphereService == service)
+        {
+            return;
+        }
+        if (this.gnssIonosphereService != null && this.gnssIonosphereListener != null)
+        {
+            this.gnssIonosphereService.removeListener(this.gnssIonosphereListener);
+        }
+        this.gnssIonosphereService = service;
+        if (service != null)
+        {
+            this.gnssIonosphereListener = IonosphereHeatmap2DRenderer.createRepaintListener(polarLabel);
+            service.addListener(this.gnssIonosphereListener);
+        }
+        else
+        {
+            this.gnssIonosphereListener = null;
+        }
+        if (polarLabel != null)
+        {
+            polarLabel.repaint();
+        }
+    }
+
+    public GnssIonosphereService getGnssIonosphereService()
+    {
+        return gnssIonosphereService;
+    }
+
+    public IonosphereHeatmap2DRenderer getIonosphereHeatmapRenderer()
+    {
+        if (ionosphereHeatmapRenderer == null)
+        {
+            ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
+        }
+        return ionosphereHeatmapRenderer;
     }
 }

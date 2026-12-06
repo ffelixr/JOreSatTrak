@@ -40,9 +40,12 @@ import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.GnssStateListener;
 import jsattrak.awareness.gnss.geometry.GnssGeometryListener;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
 import jsattrak.awareness.gnss.map.GnssDopHeatmap2DRenderer;
 import jsattrak.awareness.gnss.map.GnssOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.GnssStationsOverlay2DRenderer;
+import jsattrak.awareness.gnss.map.IonosphereHeatmap2DRenderer;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.map.LaunchOverlay2DRenderer;
@@ -68,6 +71,7 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private transient JCheckBoxMenuItem gnssConstellationsMenuItem;
     private transient JCheckBoxMenuItem gnssDopHeatmapMenuItem;
     private transient JCheckBoxMenuItem gnssStationsMenuItem;
+    private transient JCheckBoxMenuItem ionosphereHeatmapMenuItem;
     //private transient ImageIcon checkMark;
     
     //private int imageMapNum = 0; //0=blue marble, 1=NOAA
@@ -104,6 +108,7 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private boolean showGnssConstellations = true;
     private boolean showGnssDopHeatmap = true;
     private boolean showGnssStations = true;
+    private boolean showIonosphereHeatmap = true;
     private transient LiveAwarenessService awarenessService;
     private transient AwarenessStateListener awarenessListener;
     private transient LaunchOverlay2DRenderer overlayRenderer = new LaunchOverlay2DRenderer();
@@ -116,6 +121,9 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private transient GnssStationService gnssStationService;
     private transient GnssStationListener gnssStationListener;
     private transient GnssStationsOverlay2DRenderer gnssStationsOverlayRenderer = new GnssStationsOverlay2DRenderer();
+    private transient GnssIonosphereService gnssIonosphereService;
+    private transient IonosphereListener gnssIonosphereListener;
+    private transient IonosphereHeatmap2DRenderer ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
      
      
      // land mass  --  only hard coded for now
@@ -258,6 +266,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                 {
                     setShowGnssStations(gnssStationsMenuItem.isSelected());
                 }
+                else if( event.getSource() == ionosphereHeatmapMenuItem)
+                {
+                    setShowIonosphereHeatmap(ionosphereHeatmapMenuItem.isSelected());
+                }
                 else if( event.getSource() == moreOptionsMenu)
                 {
                     // open more options
@@ -295,6 +307,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
         gnssStationsMenuItem = new JCheckBoxMenuItem("GNSS Reference Stations", showGnssStations);
         gnssStationsMenuItem.addActionListener(menuListener);
         overlaysMenu.add(gnssStationsMenuItem);
+
+        ionosphereHeatmapMenuItem = new JCheckBoxMenuItem("Ionosphere Heatmap", showIonosphereHeatmap);
+        ionosphereHeatmapMenuItem.addActionListener(menuListener);
+        overlaysMenu.add(ionosphereHeatmapMenuItem);
         popup.add(overlaysMenu);
         
         popup.addSeparator();
@@ -1026,6 +1042,44 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                         showGnssStations,
                         false);
             }
+            if (J2DEarthPanel.this.getToolTipText() == null && gnssIonosphereService != null)
+            {
+                int totW = imageMap.getWidth() > 0 ? imageMap.getWidth() : imageMap.getLastTotalWidth();
+                int totH = imageMap.getHeight() > 0 ? imageMap.getHeight() : imageMap.getLastTotalHeight();
+                int imgW = imageMap.getImageWidth();
+                int imgH = imageMap.getImageHeight();
+                if ((imgW <= 0 || imgH <= 0) && totW > 0 && totH > 0)
+                {
+                    if ((double) totW / totH > aspectRatio)
+                    {
+                        imgH = totH;
+                        imgW = (int) (totH * aspectRatio);
+                    }
+                    else
+                    {
+                        imgW = totW;
+                        imgH = (int) (totW / aspectRatio);
+                    }
+                }
+                if (totW > 0 && totH > 0 && imgW > 0 && imgH > 0)
+                {
+                    int leftX = (totW - imgW) / 2;
+                    int topY = (totH - imgH) / 2;
+                    if (pt.x >= leftX && pt.x <= leftX + imgW && pt.y >= topY && pt.y <= topY + imgH)
+                    {
+                        double[] ll = imageMap.findLLfromXY(pt.x, pt.y, totW, totH, imgW, imgH);
+                        if (Double.isFinite(ll[0]) && Double.isFinite(ll[1]))
+                        {
+                            String tip = getIonosphereHeatmapRenderer().formatHoverTooltip(
+                                    gnssIonosphereService, showIonosphereHeatmap, ll[0], ll[1]);
+                            if (tip != null)
+                            {
+                                setToolTipText(tip);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         public void mouseExited(MouseEvent e)
@@ -1112,6 +1166,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                 {
                     gnssStationsMenuItem.setSelected(showGnssStations);
                 }
+                if (ionosphereHeatmapMenuItem != null)
+                {
+                    ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
+                }
                 popup.show(J2DEarthPanel.this, e.getX(), e.getY());
             }
         }
@@ -1144,6 +1202,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
             if (gnssStationsMenuItem != null)
             {
                 gnssStationsMenuItem.setSelected(showGnssStations);
+            }
+            if (ionosphereHeatmapMenuItem != null)
+            {
+                ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
             }
         }
         
@@ -1894,6 +1956,64 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
             gnssStationsOverlayRenderer = new GnssStationsOverlay2DRenderer();
         }
         return gnssStationsOverlayRenderer;
+    }
+
+    public boolean isShowIonosphereHeatmap()
+    {
+        return showIonosphereHeatmap;
+    }
+
+    public void setShowIonosphereHeatmap(boolean show)
+    {
+        this.showIonosphereHeatmap = show;
+        if (ionosphereHeatmapMenuItem != null)
+        {
+            ionosphereHeatmapMenuItem.setSelected(show);
+        }
+        if (imageMap != null)
+        {
+            imageMap.repaint();
+        }
+    }
+
+    public void setGnssIonosphereService(GnssIonosphereService service)
+    {
+        if (this.gnssIonosphereService == service)
+        {
+            return;
+        }
+        if (this.gnssIonosphereService != null && this.gnssIonosphereListener != null)
+        {
+            this.gnssIonosphereService.removeListener(this.gnssIonosphereListener);
+        }
+        this.gnssIonosphereService = service;
+        if (service != null)
+        {
+            this.gnssIonosphereListener = IonosphereHeatmap2DRenderer.createRepaintListener(imageMap);
+            service.addListener(this.gnssIonosphereListener);
+        }
+        else
+        {
+            this.gnssIonosphereListener = null;
+        }
+        if (imageMap != null)
+        {
+            imageMap.repaint();
+        }
+    }
+
+    public GnssIonosphereService getGnssIonosphereService()
+    {
+        return gnssIonosphereService;
+    }
+
+    public IonosphereHeatmap2DRenderer getIonosphereHeatmapRenderer()
+    {
+        if (ionosphereHeatmapRenderer == null)
+        {
+            ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
+        }
+        return ionosphereHeatmapRenderer;
     }
  
     // SEG v4.2 -- new settings

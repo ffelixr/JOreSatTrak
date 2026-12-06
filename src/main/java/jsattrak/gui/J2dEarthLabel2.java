@@ -225,7 +225,7 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
             //System.out.println("Sun -x = " + sun.getOpositeSunPosition()[0]);
         }
 
-        paintGnssDopHeatmapOverlay(g2, w, h);
+        paintHeatmapOverlays(g2, w, h);
         
         
         
@@ -756,6 +756,12 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
         g2.clip(clipRect);
         try
         {
+            earthPanel.getIonosphereHeatmapRenderer().paintObserverIpps(
+                    g2,
+                    earthPanel.getGnssIonosphereService(),
+                    earthPanel.isShowIonosphereHeatmap(),
+                    clipRect,
+                    projector);
             earthPanel.getGnssStationsOverlayRenderer().paintServiceOverlay(
                     g2,
                     earthPanel.getGnssStationService(),
@@ -779,6 +785,15 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
                     earthPanel.getGnssGeometryService(),
                     earthPanel.isShowGnssDopHeatmap(),
                     clipRect);
+            boolean dopLegendVisible = earthPanel.getGnssGeometryService() != null
+                    && earthPanel.isShowGnssDopHeatmap()
+                    && earthPanel.getGnssGeometryService().isMapOverlayEnabled();
+            earthPanel.getIonosphereHeatmapRenderer().paintColorScaleAndProvenanceLegend(
+                    g2,
+                    earthPanel.getGnssIonosphereService(),
+                    earthPanel.isShowIonosphereHeatmap(),
+                    dopLegendVisible,
+                    clipRect);
         }
         finally
         {
@@ -786,12 +801,8 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
         }
     }
 
-    private void paintGnssDopHeatmapOverlay(Graphics2D g2, int w, int h)
+    private Rectangle resolveEffectiveMapRect(int w, int h)
     {
-        if (earthPanel == null || earthPanel.getGnssGeometryService() == null)
-        {
-            return;
-        }
         int effImgW = imageWidth;
         int effImgH = imageHeight;
         if ((effImgW <= 0 || effImgH <= 0) && w > 0 && h > 0)
@@ -809,10 +820,23 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
         }
         if (effImgW <= 0 || effImgH <= 0)
         {
+            return null;
+        }
+        return new Rectangle((w - effImgW) / 2, (h - effImgH) / 2, effImgW, effImgH);
+    }
+
+    private void paintHeatmapOverlays(Graphics2D g2, int w, int h)
+    {
+        if (earthPanel == null
+                || (earthPanel.getGnssGeometryService() == null && earthPanel.getGnssIonosphereService() == null))
+        {
             return;
         }
-        int leftX = (w - effImgW) / 2;
-        int topY = (h - effImgH) / 2;
+        Rectangle mapRect = resolveEffectiveMapRect(w, h);
+        if (mapRect == null)
+        {
+            return;
+        }
         double longSpan = 360.0 / Math.max(1.0, zoomFactor);
         double latSpan = 180.0 / Math.max(1.0, zoomFactor);
         double minLon = centerLong - longSpan / 2.0;
@@ -820,16 +844,33 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
         double minLat = centerLat - latSpan / 2.0;
         double maxLat = centerLat + latSpan / 2.0;
         long simEpochMillis = currentTime != null ? currentTime.getTimeInMillis() : System.currentTimeMillis();
-        earthPanel.getGnssDopHeatmapRenderer().paintEquirectangularHeatmap(
-                g2,
-                earthPanel.getGnssGeometryService(),
-                earthPanel.isShowGnssDopHeatmap(),
-                simEpochMillis,
-                new Rectangle(leftX, topY, effImgW, effImgH),
-                minLon,
-                maxLon,
-                minLat,
-                maxLat);
+
+        if (earthPanel.getGnssGeometryService() != null)
+        {
+            earthPanel.getGnssDopHeatmapRenderer().paintEquirectangularHeatmap(
+                    g2,
+                    earthPanel.getGnssGeometryService(),
+                    earthPanel.isShowGnssDopHeatmap(),
+                    simEpochMillis,
+                    mapRect,
+                    minLon,
+                    maxLon,
+                    minLat,
+                    maxLat);
+        }
+        if (earthPanel.getGnssIonosphereService() != null)
+        {
+            earthPanel.getIonosphereHeatmapRenderer().paintEquirectangularHeatmap(
+                    g2,
+                    earthPanel.getGnssIonosphereService(),
+                    earthPanel.isShowIonosphereHeatmap(),
+                    simEpochMillis,
+                    mapRect,
+                    minLon,
+                    maxLon,
+                    minLat,
+                    maxLat);
+        }
     }
     
     // function to find the Linearly interpolated latitude at long = +/- 180
