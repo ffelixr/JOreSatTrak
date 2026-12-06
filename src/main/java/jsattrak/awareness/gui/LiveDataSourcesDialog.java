@@ -166,6 +166,7 @@ public class LiveDataSourcesDialog extends JDialog {
                 new RefreshIntervalOption(15, "15 minutes"),
                 new RefreshIntervalOption(30, "30 minutes"),
                 new RefreshIntervalOption(60, "60 minutes"),
+                new RefreshIntervalOption(360, "6 hours"),
                 new RefreshIntervalOption(1440, "24 hours"),
                 new RefreshIntervalOption(0, "Manual only")
         };
@@ -197,6 +198,12 @@ public class LiveDataSourcesDialog extends JDialog {
         private final double preservedGnssRegionalScanRadiusKm;
         private final int preservedGnssRegionalScanMaxStations;
         private final double preservedGnssStationMaskDeg;
+        private final String preservedIonosphereMapMetric;
+        private final String preservedIonosphereBand;
+        private final double preservedIonosphereHeatmapOpacity;
+        private final boolean preservedIonosphereSyncSimClock;
+        private final boolean preservedIonosphereShowIpps;
+        private final double preservedIonosphereRotiElevMaskDeg;
 
         private final JCheckBox autoFetchCheckBox;
         private final JCheckBox gnssFeedEnabledCheckBox;
@@ -301,6 +308,12 @@ public class LiveDataSourcesDialog extends JDialog {
             this.preservedGnssRegionalScanRadiusKm = gnssInitial.getGnssRegionalScanRadiusKm();
             this.preservedGnssRegionalScanMaxStations = gnssInitial.getGnssRegionalScanMaxStations();
             this.preservedGnssStationMaskDeg = gnssInitial.getGnssStationMaskDeg();
+            this.preservedIonosphereMapMetric = initial.getIonosphereMapMetric();
+            this.preservedIonosphereBand = initial.getIonosphereBand();
+            this.preservedIonosphereHeatmapOpacity = initial.getIonosphereHeatmapOpacity();
+            this.preservedIonosphereSyncSimClock = initial.isIonosphereSyncSimClock();
+            this.preservedIonosphereShowIpps = initial.isIonosphereShowIpps();
+            this.preservedIonosphereRotiElevMaskDeg = initial.getIonosphereRotiElevMaskDeg();
 
             // Top: global startup + GNSS feed preferences
             JPanel topPanel = new JPanel(new BorderLayout(12, 4));
@@ -385,7 +398,8 @@ public class LiveDataSourcesDialog extends JDialog {
             companionGsSyncCheckBox = new JCheckBox("Sync fixed launch pads to Ground Station catalog");
             providerScopeLabel = new JLabel("Provider / Network Scope:");
             providerScopeCombo = new JComboBox<>(new String[] {
-                    "", "GPS_STATUS", "GPS_NANU", "GALILEO_STATUS", "GALILEO_NAGU", "IGS", "EUREF", "NOAA_CORS"
+                    "", "GPS_STATUS", "GPS_NANU", "GALILEO_STATUS", "GALILEO_NAGU", "IGS", "EUREF", "NOAA_CORS",
+                    "NOAA", "CODE", "BKG", "CDDIS", "KP", "DST", "F107"
             });
             providerScopeCombo.setEditable(true);
 
@@ -542,6 +556,25 @@ public class LiveDataSourcesDialog extends JDialog {
             settings.setGnssStationMaskDeg(liveGnss != null
                     ? liveGnss.getGnssStationMaskDeg()
                     : preservedGnssStationMaskDeg);
+            AwarenessSettings liveBase = service.getSettings();
+            settings.setIonosphereMapMetric(liveBase != null
+                    ? liveBase.getIonosphereMapMetric()
+                    : preservedIonosphereMapMetric);
+            settings.setIonosphereBand(liveBase != null
+                    ? liveBase.getIonosphereBand()
+                    : preservedIonosphereBand);
+            settings.setIonosphereHeatmapOpacity(liveBase != null
+                    ? liveBase.getIonosphereHeatmapOpacity()
+                    : preservedIonosphereHeatmapOpacity);
+            settings.setIonosphereSyncSimClock(liveBase != null
+                    ? liveBase.isIonosphereSyncSimClock()
+                    : preservedIonosphereSyncSimClock);
+            settings.setIonosphereShowIpps(liveBase != null
+                    ? liveBase.isIonosphereShowIpps()
+                    : preservedIonosphereShowIpps);
+            settings.setIonosphereRotiElevMaskDeg(liveBase != null
+                    ? liveBase.getIonosphereRotiElevMaskDeg()
+                    : preservedIonosphereRotiElevMaskDeg);
 
             List<DataSourceConfig> combined = new ArrayList<>();
             for (DataSourceConfig.FeedCategory cat : TAB_CATEGORIES) {
@@ -728,6 +761,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case GNSS_OPERATOR_STATUS -> "GNSS Operator Status";
                 case GNSS_STATION_CATALOG -> "GNSS Station Catalogs";
                 case GNSS_OBSERVATION_ARCHIVE -> "GNSS Observation Archives";
+                case IONOSPHERE_TEC_REALTIME -> "Ionosphere TEC (Live)";
+                case IONOSPHERE_IONEX_ARCHIVE -> "Ionosphere IONEX / ROTI";
+                case SPACE_WEATHER_INDICES -> "Space Weather (Kp/Dst/F10.7)";
             };
         }
 
@@ -951,9 +987,19 @@ public class LiveDataSourcesDialog extends JDialog {
             DataSourceConfig.FeedCategory category = activeCategory();
             DefaultListModel<DataSourceConfig> model = activeModel();
             String id = generateUniqueSourceId(category);
-            int defaultInterval = (category == DataSourceConfig.FeedCategory.GNSS_CATALOG
+            int defaultInterval;
+            if (category == DataSourceConfig.FeedCategory.GNSS_CATALOG
                     || category == DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE
-                    || category == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG) ? 1440 : 15;
+                    || category == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG) {
+                defaultInterval = 1440;
+            } else if (category == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE) {
+                defaultInterval = 360;
+            } else if (category == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
+                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES) {
+                defaultInterval = 30;
+            } else {
+                defaultInterval = 15;
+            }
             String defaultName = switch (category) {
                 case LAUNCH -> "Custom Launch Source";
                 case TLE -> "Custom TLE Feed";
@@ -963,6 +1009,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case GNSS_OPERATOR_STATUS -> "Custom Operator Status";
                 case GNSS_STATION_CATALOG -> "Custom Station Catalog";
                 case GNSS_OBSERVATION_ARCHIVE -> "Custom Obs Archive";
+                case IONOSPHERE_TEC_REALTIME -> "Custom Ionosphere TEC Feed";
+                case IONOSPHERE_IONEX_ARCHIVE -> "Custom IONEX / ROTI Archive";
+                case SPACE_WEATHER_INDICES -> "Custom Space Weather Index";
             };
             DataSourceConfig created = new DataSourceConfig(
                     id,
@@ -1047,6 +1096,8 @@ public class LiveDataSourcesDialog extends JDialog {
                         case GNSS_OPERATOR_STATUS -> operatorStatusClient.testConnection(snapshot);
                         case GNSS_STATION_CATALOG, GNSS_OBSERVATION_ARCHIVE ->
                             gnssStationCatalogClient.testConnection(snapshot);
+                        case IONOSPHERE_TEC_REALTIME, IONOSPHERE_IONEX_ARCHIVE, SPACE_WEATHER_INDICES ->
+                            new ConnectionTestResult(false, 0, 0, "Ionosphere connection test wired in Task 3");
                     };
                 }
 
@@ -1161,6 +1212,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case GNSS_OPERATOR_STATUS -> "custom-gnss-op-";
                 case GNSS_STATION_CATALOG -> "custom-gnss-stcat-";
                 case GNSS_OBSERVATION_ARCHIVE -> "custom-gnss-obs-";
+                case IONOSPHERE_TEC_REALTIME -> "custom-iono-tec-";
+                case IONOSPHERE_IONEX_ARCHIVE -> "custom-iono-ionex-";
+                case SPACE_WEATHER_INDICES -> "custom-swpc-";
             };
             String candidate;
             do {
@@ -1181,7 +1235,10 @@ public class LiveDataSourcesDialog extends JDialog {
         private static boolean usesProviderScope(DataSourceConfig.FeedCategory category) {
             return category == DataSourceConfig.FeedCategory.GNSS_OPERATOR_STATUS
                     || category == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG
-                    || category == DataSourceConfig.FeedCategory.GNSS_OBSERVATION_ARCHIVE;
+                    || category == DataSourceConfig.FeedCategory.GNSS_OBSERVATION_ARCHIVE
+                    || category == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
+                    || category == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE
+                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES;
         }
 
         private static JList<DataSourceConfig> createSourceList(DefaultListModel<DataSourceConfig> model) {

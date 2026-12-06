@@ -818,6 +818,12 @@ public class LiveAwarenessService implements AwarenessFeed {
         copy.setGnssRegionalScanRadiusKm(source.getGnssRegionalScanRadiusKm());
         copy.setGnssRegionalScanMaxStations(source.getGnssRegionalScanMaxStations());
         copy.setGnssStationMaskDeg(source.getGnssStationMaskDeg());
+        copy.setIonosphereMapMetric(source.getIonosphereMapMetric());
+        copy.setIonosphereBand(source.getIonosphereBand());
+        copy.setIonosphereHeatmapOpacity(source.getIonosphereHeatmapOpacity());
+        copy.setIonosphereSyncSimClock(source.isIonosphereSyncSimClock());
+        copy.setIonosphereShowIpps(source.isIonosphereShowIpps());
+        copy.setIonosphereRotiElevMaskDeg(source.getIonosphereRotiElevMaskDeg());
         List<DataSourceConfig> copiedSources = new ArrayList<>();
         if (source.getSources() != null) {
             for (DataSourceConfig item : source.getSources()) {

@@ -16,7 +16,10 @@ public class DataSourceConfig {
         GNSS_BROADCAST_NAV,
         GNSS_OPERATOR_STATUS,
         GNSS_STATION_CATALOG,
-        GNSS_OBSERVATION_ARCHIVE
+        GNSS_OBSERVATION_ARCHIVE,
+        IONOSPHERE_TEC_REALTIME,
+        IONOSPHERE_IONEX_ARCHIVE,
+        SPACE_WEATHER_INDICES
     }
 
     private String id = "";

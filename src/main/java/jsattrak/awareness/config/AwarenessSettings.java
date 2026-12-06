@@ -14,7 +14,7 @@ import jsattrak.awareness.gnss.GnssDisplayStatus;
  */
 public class AwarenessSettings {
 
-    public static final int CURRENT_SCHEMA_VERSION = 3;
+    public static final int CURRENT_SCHEMA_VERSION = 4;
 
     private int schemaVersion;
     private boolean autoFetchOnStartup;
@@ -35,6 +35,12 @@ public class AwarenessSettings {
     private Double gnssRegionalScanRadiusKm = 250.0;
     private Integer gnssRegionalScanMaxStations = 6;
     private Double gnssStationMaskDeg = 10.0;
+    private String ionosphereMapMetric = "VTEC_TECU";
+    private String ionosphereBand = "L1_E1";
+    private Double ionosphereHeatmapOpacity = 0.45;
+    private Boolean ionosphereSyncSimClock = Boolean.FALSE;
+    private Boolean ionosphereShowIpps = Boolean.FALSE;
+    private Double ionosphereRotiElevMaskDeg = 15.0;
     private List<DataSourceConfig> sources = new ArrayList<>();
 
     public AwarenessSettings() {
@@ -98,8 +104,123 @@ public class AwarenessSettings {
         ));
         defaults.addAll(createDefaultGnssSources());
         defaults.addAll(createDefaultGnssStationSources());
+        defaults.addAll(createDefaultIonosphereSources());
         settings.setSources(defaults);
         return settings;
+    }
+
+    /**
+     * Builds the default Layer-4 ionosphere TEC, IONEX archive, and space-weather index sources.
+     * All live feeds default to zero-login public access; NASA CDDIS defaults to disabled.
+     */
+    public static List<DataSourceConfig> createDefaultIonosphereSources() {
+        List<DataSourceConfig> iono = new ArrayList<>();
+        iono.add(new DataSourceConfig(
+                "noaa-glotec-live",
+                DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME,
+                "NOAA",
+                "NOAA SWPC GloTEC (Live + Anomaly)",
+                "https://services.swpc.noaa.gov/products/glotec/",
+                true,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "code-ionex-rapid",
+                DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE,
+                "CODE",
+                "CODE / AIUB IONEX (Rapid / Pred + DCBs)",
+                "https://www.aiub.unibe.ch/download/CODE/",
+                true,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                360,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "bkg-igs-ionex",
+                DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE,
+                "BKG",
+                "BKG IGS/CODE IONEX Mirror",
+                "https://igs.bkg.bund.de/root_ftp/IGS/products/",
+                true,
+                2,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                360,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "cddis-igs-ionex",
+                DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE,
+                "CDDIS",
+                "NASA CDDIS IONEX & IGS ROTI (Earthdata)",
+                "https://cddis.nasa.gov/archive/gnss/products/ionex/",
+                false,
+                3,
+                AuthMode.BEARER_TOKEN,
+                "",
+                "",
+                "",
+                360,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "noaa-swpc-kp",
+                DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES,
+                "KP",
+                "NOAA SWPC Planetary Kp Index",
+                "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+                true,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "noaa-swpc-dst",
+                DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES,
+                "DST",
+                "NOAA SWPC / Kyoto Dst Index",
+                "https://services.swpc.noaa.gov/products/kyoto-dst.json",
+                true,
+                2,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        iono.add(new DataSourceConfig(
+                "noaa-swpc-f107",
+                DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES,
+                "F107",
+                "NOAA SWPC 10.7 cm Solar Flux (F10.7)",
+                "https://services.swpc.noaa.gov/products/10cm-flux-30-day.json",
+                true,
+                3,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        return iono;
     }
 
     /**
@@ -529,6 +650,60 @@ public class AwarenessSettings {
 
     public void setGnssStationMaskDeg(double gnssStationMaskDeg) {
         this.gnssStationMaskDeg = gnssStationMaskDeg;
+    }
+
+    public String getIonosphereMapMetric() {
+        return (ionosphereMapMetric != null && !ionosphereMapMetric.isBlank())
+                ? ionosphereMapMetric : "VTEC_TECU";
+    }
+
+    public void setIonosphereMapMetric(String ionosphereMapMetric) {
+        this.ionosphereMapMetric = (ionosphereMapMetric != null && !ionosphereMapMetric.isBlank())
+                ? ionosphereMapMetric : "VTEC_TECU";
+    }
+
+    public String getIonosphereBand() {
+        return (ionosphereBand != null && !ionosphereBand.isBlank())
+                ? ionosphereBand : "L1_E1";
+    }
+
+    public void setIonosphereBand(String ionosphereBand) {
+        this.ionosphereBand = (ionosphereBand != null && !ionosphereBand.isBlank())
+                ? ionosphereBand : "L1_E1";
+    }
+
+    public double getIonosphereHeatmapOpacity() {
+        return (ionosphereHeatmapOpacity != null && Double.isFinite(ionosphereHeatmapOpacity))
+                ? Math.max(0.0, Math.min(1.0, ionosphereHeatmapOpacity)) : 0.45;
+    }
+
+    public void setIonosphereHeatmapOpacity(double ionosphereHeatmapOpacity) {
+        this.ionosphereHeatmapOpacity = ionosphereHeatmapOpacity;
+    }
+
+    public boolean isIonosphereSyncSimClock() {
+        return ionosphereSyncSimClock != null && ionosphereSyncSimClock.booleanValue();
+    }
+
+    public void setIonosphereSyncSimClock(boolean ionosphereSyncSimClock) {
+        this.ionosphereSyncSimClock = ionosphereSyncSimClock;
+    }
+
+    public boolean isIonosphereShowIpps() {
+        return ionosphereShowIpps != null && ionosphereShowIpps.booleanValue();
+    }
+
+    public void setIonosphereShowIpps(boolean ionosphereShowIpps) {
+        this.ionosphereShowIpps = ionosphereShowIpps;
+    }
+
+    public double getIonosphereRotiElevMaskDeg() {
+        return (ionosphereRotiElevMaskDeg != null && Double.isFinite(ionosphereRotiElevMaskDeg))
+                ? ionosphereRotiElevMaskDeg : 15.0;
+    }
+
+    public void setIonosphereRotiElevMaskDeg(double ionosphereRotiElevMaskDeg) {
+        this.ionosphereRotiElevMaskDeg = ionosphereRotiElevMaskDeg;
     }
 
     /**
