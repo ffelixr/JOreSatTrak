@@ -45,6 +45,10 @@ import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.gui.GnssAwarenessTab;
 import jsattrak.awareness.gnss.gui.GnssGeometryTab;
 import jsattrak.awareness.gnss.gui.GnssStationsTab;
+import jsattrak.awareness.gnss.gui.IonosphereTab;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
+import jsattrak.awareness.gnss.ionosphere.IonosphereProvenance;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.gnss.stations.analysis.RegionalScanReport;
@@ -60,11 +64,13 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
     private final GnssAwarenessService gnssService;
     private final GnssGeometryService geometryService;
     private final GnssStationService stationService;
+    private final GnssIonosphereService ionosphereService;
     private final JTabbedPane feedTabbedPane;
     private final LaunchesAwarenessTab launchesTab;
     private final GnssAwarenessTab gnssTab;
     private final GnssGeometryTab gnssGeometryTab;
     private final GnssStationsTab gnssStationsTab;
+    private final IonosphereTab ionosphereTab;
     private final JLabel syncStatusLabel;
     private final JButton refreshButton;
     private final JButton sourcesButton;
@@ -72,6 +78,7 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
     private final GnssStateListener gnssListener;
     private final GnssGeometryListener geometryListener;
     private final GnssStationListener stationListener;
+    private final IonosphereListener ionosphereListener;
     private final List<AwarenessFeed> feeds = new ArrayList<>();
     private final List<Boolean> lastTabOverlayStates = new ArrayList<>();
 
@@ -143,11 +150,31 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
             Runnable onOpenSources,
             Consumer<GnssSatelliteState> onAddGnssToObjectList,
             Predicate<GnssSatelliteState> isGnssInObjectList) {
+        this(service, gnssService, geometryService, stationService, null, groundStationsSupplier,
+                onJumpToT0, onCenterMaps, onImportTles, onOpenSatBrowser, onOpenSources,
+                onAddGnssToObjectList, isGnssInObjectList);
+    }
+
+    public LiveAwarenessInternalFrame(
+            LiveAwarenessService service,
+            GnssAwarenessService gnssService,
+            GnssGeometryService geometryService,
+            GnssStationService stationService,
+            GnssIonosphereService ionosphereService,
+            Supplier<Collection<GroundStation>> groundStationsSupplier,
+            Consumer<Long> onJumpToT0,
+            BiConsumer<Double, Double> onCenterMaps,
+            Consumer<LaunchRecord> onImportTles,
+            Runnable onOpenSatBrowser,
+            Runnable onOpenSources,
+            Consumer<GnssSatelliteState> onAddGnssToObjectList,
+            Predicate<GnssSatelliteState> isGnssInObjectList) {
         super("Live Awareness", true, true, true, true);
         this.service = Objects.requireNonNull(service, "service");
         this.gnssService = gnssService;
         this.geometryService = geometryService;
         this.stationService = stationService;
+        this.ionosphereService = ionosphereService;
         setDefaultCloseOperation(HIDE_ON_CLOSE);
         Icon frameIcon = loadIcon("/icons/logo/JOreSatTrak_logo_16.png");
         if (frameIcon != null) {
@@ -176,7 +203,9 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         refreshButton.setToolTipText("Fetch latest data for the active feed");
         refreshButton.addActionListener(e -> {
             AwarenessFeed active = activeFeed();
-            if (active == stationService && stationService != null) {
+            if (active == ionosphereService && ionosphereService != null) {
+                ionosphereService.refreshNowAsync();
+            } else if (active == stationService && stationService != null) {
                 stationService.refreshNowAsync();
             } else if ((active == gnssService || active == geometryService) && gnssService != null) {
                 gnssService.refreshNowAsync();
@@ -231,6 +260,16 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
             addFeedTab(stationService, gnssStationsTab);
         } else {
             gnssStationsTab = null;
+        }
+        if (ionosphereService != null) {
+            ionosphereTab = new IonosphereTab(
+                    ionosphereService,
+                    geometryService,
+                    stationService,
+                    groundStationsSupplier);
+            addFeedTab(ionosphereService, ionosphereTab);
+        } else {
+            ionosphereTab = null;
         }
         feedTabbedPane.addChangeListener(e -> updateHeaderAndTabs());
         addComponentListener(new ComponentAdapter() {
@@ -357,6 +396,33 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
             this.stationListener = null;
         }
 
+        if (ionosphereService != null) {
+            this.ionosphereListener = new IonosphereListener() {
+                @Override
+                public void onIonosphereDataChanged() {
+                    runOnEdt(LiveAwarenessInternalFrame.this::updateHeaderAndTabs);
+                }
+
+                @Override
+                public void onMapOverlayStateChanged(boolean enabled) {
+                    runOnEdt(LiveAwarenessInternalFrame.this::updateHeaderAndTabs);
+                }
+
+                @Override
+                public void onIonosphereStatusMessage(String message, boolean isWarning) {
+                    runOnEdt(() -> {
+                        updateHeaderAndTabs();
+                        if (activeFeed() == ionosphereService && message != null && !message.isBlank()) {
+                            syncStatusLabel.setToolTipText(message);
+                        }
+                    });
+                }
+            };
+            ionosphereService.addListener(this.ionosphereListener);
+        } else {
+            this.ionosphereListener = null;
+        }
+
         updateHeaderAndTabs();
     }
 
@@ -396,6 +462,9 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         if (gnssStationsTab != null) {
             gnssStationsTab.refreshDisplay(simEpochMillis, realTimeMode, this.lastDisplayTz);
         }
+        if (ionosphereTab != null) {
+            ionosphereTab.updateSimulationClock(simEpochMillis, realTimeMode, this.lastDisplayTz);
+        }
         updateHeaderAndTabs();
     }
 
@@ -413,6 +482,9 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         if (stationService != null && stationListener != null) {
             stationService.removeListener(stationListener);
         }
+        if (ionosphereService != null && ionosphereListener != null) {
+            ionosphereService.removeListener(ionosphereListener);
+        }
         launchesTab.dispose();
         if (gnssTab != null) {
             gnssTab.dispose();
@@ -422,6 +494,9 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         }
         if (gnssStationsTab != null) {
             gnssStationsTab.dispose();
+        }
+        if (ionosphereTab != null) {
+            ionosphereTab.dispose();
         }
         super.dispose();
     }
@@ -440,6 +515,10 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
 
     public GnssStationsTab getGnssStationsTab() {
         return gnssStationsTab;
+    }
+
+    public IonosphereTab getIonosphereTab() {
+        return ionosphereTab;
     }
 
     public void selectFeedTab(String feedId) {
@@ -503,16 +582,12 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
         if (stationService != null && active == stationService && !disposed) {
             stationService.ensureActivated();
         }
+        boolean isIonosphereActive = (active == ionosphereService) && ionosphereService != null;
         boolean isStationsActive = (active == stationService) && stationService != null;
         boolean isGnssActive = (active == gnssService || active == geometryService) && gnssService != null;
-        boolean refreshing = isStationsActive ? stationService.isRefreshing()
-                : (isGnssActive ? gnssService.isRefreshing() : service.isRefreshing());
-        boolean stale = isStationsActive ? stationService.isDataStale()
-                : (isGnssActive ? gnssService.isDataStale() : service.isDataStale());
-        long lastSync = isStationsActive ? stationService.getLastSuccessfulSyncMillis()
-                : (isGnssActive ? gnssService.getLastSuccessfulSyncMillis() : service.getLastSuccessfulSyncMillis());
-        String lastErr = isStationsActive ? stationService.getLastStatusMessage()
-                : (isGnssActive ? gnssService.getLastErrorMessage() : service.getLastErrorMessage());
+        boolean refreshing = isIonosphereActive ? ionosphereService.isRefreshing()
+                : (isStationsActive ? stationService.isRefreshing()
+                : (isGnssActive ? gnssService.isRefreshing() : service.isRefreshing()));
 
         if (refreshButton.isEnabled() == refreshing) {
             refreshButton.setEnabled(!refreshing);
@@ -528,20 +603,55 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
             statusColor = defaultForeground();
             statusTooltip = null;
             updateTooltip = false;
-        } else if (stale) {
-            statusText = lastSync > 0L
-                    ? "Stale \u00B7 last synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz)
-                    : "Stale \u00B7 sync failed (no cached data)";
-            statusColor = new Color(0xFB, 0x8C, 0x00);
-            statusTooltip = (lastErr != null && !lastErr.isBlank()) ? lastErr : "Last refresh failed";
-        } else if (lastSync > 0L) {
-            statusText = "Synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz);
-            statusColor = mutedForeground();
-            statusTooltip = "Last successful sync";
+        } else if (isIonosphereActive) {
+            IonosphereProvenance prov = ionosphereService.getCurrentProvenance();
+            long lastSync = ionosphereService.getLastSuccessfulSyncMillis();
+            if (prov.trainingScenario()) {
+                statusText = "Training Scenario \u00B7 " + prov.mapSourceLabel();
+                statusColor = new Color(0xD9, 0x77, 0x06);
+                statusTooltip = prov.compactSummary();
+            } else if (ionosphereService.isLastStatusWarning()) {
+                statusText = lastSync > 0L
+                        ? "Stale \u00B7 last synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz)
+                        : "Stale \u00B7 " + ionosphereService.getLastStatusMessage();
+                statusColor = new Color(0xFB, 0x8C, 0x00);
+                statusTooltip = ionosphereService.getLastStatusMessage();
+            } else if (lastSync > 0L) {
+                statusText = "Synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz);
+                statusColor = mutedForeground();
+                statusTooltip = prov.compactSummary();
+            } else if (prov.cached()) {
+                statusText = "Cached \u00B7 " + prov.mapSourceLabel();
+                statusColor = mutedForeground();
+                statusTooltip = prov.compactSummary();
+            } else {
+                statusText = "Not synced yet (click Refresh to fetch)";
+                statusColor = mutedForeground();
+                statusTooltip = prov.compactSummary();
+            }
         } else {
-            statusText = "Not synced yet (click Refresh to fetch)";
-            statusColor = mutedForeground();
-            statusTooltip = null;
+            boolean stale = isStationsActive ? stationService.isDataStale()
+                    : (isGnssActive ? gnssService.isDataStale() : service.isDataStale());
+            long lastSync = isStationsActive ? stationService.getLastSuccessfulSyncMillis()
+                    : (isGnssActive ? gnssService.getLastSuccessfulSyncMillis() : service.getLastSuccessfulSyncMillis());
+            String lastErr = isStationsActive ? stationService.getLastStatusMessage()
+                    : (isGnssActive ? gnssService.getLastErrorMessage() : service.getLastErrorMessage());
+
+            if (stale) {
+                statusText = lastSync > 0L
+                        ? "Stale \u00B7 last synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz)
+                        : "Stale \u00B7 sync failed (no cached data)";
+                statusColor = new Color(0xFB, 0x8C, 0x00);
+                statusTooltip = (lastErr != null && !lastErr.isBlank()) ? lastErr : "Last refresh failed";
+            } else if (lastSync > 0L) {
+                statusText = "Synced " + LaunchDetailsInspectorPanel.formatDateTime(lastSync, lastDisplayTz);
+                statusColor = mutedForeground();
+                statusTooltip = "Last successful sync";
+            } else {
+                statusText = "Not synced yet (click Refresh to fetch)";
+                statusColor = mutedForeground();
+                statusTooltip = null;
+            }
         }
 
         if (!Objects.equals(syncStatusLabel.getText(), statusText)) {

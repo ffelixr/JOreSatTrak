@@ -1,0 +1,259 @@
+package jsattrak.awareness.gnss.gui;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JComboBox;
+import javax.swing.JSlider;
+import javax.swing.JTabbedPane;
+import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import jsattrak.awareness.config.AwarenessSettings;
+import jsattrak.awareness.config.AwarenessSettingsStore;
+import jsattrak.awareness.gnss.GnssAwarenessService;
+import jsattrak.awareness.gnss.geometry.GnssGeometryService;
+import jsattrak.awareness.gnss.geometry.GnssObserverPosition;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereDatasetChoice;
+import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
+import jsattrak.awareness.gnss.ionosphere.IonosphereObserverPreset;
+import jsattrak.awareness.gnss.ionosphere.net.IonosphereDiskCache;
+import jsattrak.awareness.gnss.stations.GnssStationService;
+import jsattrak.awareness.gnss.stations.obs.GnssObservationSource;
+import jsattrak.gui.JSatTrak;
+import jsattrak.objects.GroundStation;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class IonosphereTabTest {
+
+    private static final Instant T0 = Instant.parse("2026-12-06T12:00:00Z");
+
+    @BeforeAll
+    static void setupHeadless() {
+        System.setProperty("java.awt.headless", "true");
+        JSatTrak.initOrekitData();
+    }
+
+    @Test
+    void ionosphereTabInitialStateTrainingG4StormSyncSimClockAndDispose(
+            @TempDir Path tmpDir) throws Exception {
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        store.save(settings);
+
+        GnssAwarenessService gnssSvc = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), java.util.Map.of(), java.util.Map.of(), List.of());
+        gnssSvc.syncSettingsSilently(settings);
+        GnssGeometryService geometrySvc = new GnssGeometryService(gnssSvc, store);
+        geometrySvc.setObserver(new GnssObserverPosition("Madrid", 40.4168, -3.7038, 650.0));
+        GnssStationService stationSvc = new GnssStationService(
+                gnssSvc, geometrySvc, store, tmpDir.resolve("stations-cache.json"),
+                null, List.<GnssObservationSource>of(), Clock.fixed(T0, ZoneOffset.UTC));
+
+        AtomicInteger activeIonosphereListeners = new AtomicInteger(0);
+        IonosphereDiskCache cache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+        GnssIonosphereService ionoSvc = new GnssIonosphereService(
+                geometrySvc, stationSvc, store, null, cache,
+                Clock.fixed(T0, ZoneOffset.UTC)) {
+            @Override
+            public void addListener(IonosphereListener listener) {
+                super.addListener(listener);
+                if (listener != null) {
+                    activeIonosphereListeners.incrementAndGet();
+                }
+            }
+
+            @Override
+            public void removeListener(IonosphereListener listener) {
+                super.removeListener(listener);
+                if (listener != null) {
+                    activeIonosphereListeners.decrementAndGet();
+                }
+            }
+        };
+
+        List<GroundStation> stations = List.of(new GroundStation("TestGS", new double[]{45.0, 10.0, 200.0}, 10.0));
+
+        LookAndFeel prevLaf = UIManager.getLookAndFeel();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                IonosphereTab tab = new IonosphereTab(ionoSvc, geometrySvc, stationSvc, () -> stations);
+                try {
+                    assertTrue(activeIonosphereListeners.get() >= 1);
+
+                    // 1. Master Show on maps defaults to unchecked
+                    assertFalse(tab.getShowOnMapsCheckBox().isSelected());
+                    assertFalse(ionoSvc.isMapOverlayEnabled());
+                    assertFalse(tab.getUseIllustrativeSkyCheckBox().isSelected());
+
+                    // 2. Three sub-tabs exist with expected titles
+                    JTabbedPane subTabs = tab.getSubTabbedPane();
+                    assertEquals(3, subTabs.getTabCount());
+                    assertEquals("Global & Observer", subTabs.getTitleAt(0));
+                    assertEquals("ROTI & Scintillation", subTabs.getTitleAt(1));
+                    assertEquals("DCBs & Learn", subTabs.getTitleAt(2));
+
+                    // 3. Observer selector contains Layer 2 Observer (Synced) + 3 latitude presets
+                    JComboBox<Object> obsCombo = tab.getObserverCombo();
+                    List<String> obsItems = new ArrayList<>();
+                    for (int i = 0; i < obsCombo.getItemCount(); i++) {
+                        obsItems.add(String.valueOf(obsCombo.getItemAt(i)));
+                    }
+                    assertTrue(obsItems.stream().anyMatch(s -> s.contains("Layer 2 Observer (Synced)")),
+                            "Missing Layer 2 Observer (Synced) in " + obsItems);
+                    assertTrue(obsItems.stream().anyMatch(s -> s.contains("Equatorial EIA")),
+                            "Missing Equatorial EIA preset in " + obsItems);
+                    assertTrue(obsItems.stream().anyMatch(s -> s.contains("Mid-Latitude")),
+                            "Missing Mid-Latitude preset in " + obsItems);
+                    assertTrue(obsItems.stream().anyMatch(s -> s.contains("Auroral Oval")),
+                            "Missing Auroral Oval preset in " + obsItems);
+
+                    // 4. Training banner initially hidden in offline/live mode
+                    assertFalse(tab.getTrainingBannerLabel().isVisible());
+
+                    // 5. Switch to Training: G4 Storm
+                    tab.getDatasetCombo().setSelectedItem(IonosphereDatasetChoice.TRAINING_G4_STORM);
+                    assertEquals(IonosphereDatasetChoice.TRAINING_G4_STORM, ionoSvc.getSelectedDatasetChoice());
+
+                    assertTrue(tab.getTrainingBannerLabel().isVisible());
+                    assertTrue(tab.getTrainingBannerLabel().getText().contains("TRAINING SCENARIO"));
+
+                    String provText = tab.getProvenanceSummaryText();
+                    assertTrue(provText.contains("TRAINING: G4 Storm"),
+                            "Expected TRAINING: G4 Storm in provenance strip: " + provText);
+                    assertTrue(provText.contains("Map:") && provText.contains("SW:")
+                            && provText.contains("DCB:") && provText.contains("ROTI:"),
+                            "Expected all source slots in provenance strip: " + provText);
+
+                    // KPI badges show G4
+                    assertTrue(tab.getStormKpiLabel().getText().contains("G4"),
+                            "Expected G4 in storm KPI: " + tab.getStormKpiLabel().getText());
+
+                    // IPP table and DCB table populated
+                    assertTrue(tab.getIppTable().getRowCount() > 0, "Expected populated IPP table");
+                    assertTrue(tab.getDcbPanel().getDcbTable().getRowCount() > 0, "Expected populated DCB table");
+                    assertTrue(tab.getRotiTable().getRowCount() > 0, "Expected populated ROTI table");
+
+                    // 6. Time slider advances across all 24 epochs
+                    JSlider slider = tab.getTimeSlider();
+                    assertEquals(0, slider.getMinimum());
+                    assertEquals(23, slider.getMaximum());
+                    slider.setValue(0);
+                    long firstEpoch = ionoSvc.getActiveEpochMillis();
+                    slider.setValue(23);
+                    long lastEpoch = ionoSvc.getActiveEpochMillis();
+                    assertTrue(lastEpoch > firstEpoch);
+
+                    // 7. Coexistence note appears only when both Layer 2 and Layer 4 overlays are enabled
+                    assertFalse(tab.getCoexistenceNoteLabel().isVisible());
+                    tab.getShowOnMapsCheckBox().doClick();
+                    assertTrue(ionoSvc.isMapOverlayEnabled());
+                    assertFalse(tab.getCoexistenceNoteLabel().isVisible());
+                    geometrySvc.setMapOverlayEnabled(true);
+                    assertTrue(tab.getCoexistenceNoteLabel().isVisible());
+                    tab.getShowOnMapsCheckBox().doClick();
+                    assertFalse(tab.getCoexistenceNoteLabel().isVisible());
+
+                    // 8. Playback timer starts and stops cleanly on Sync with Sim Clock
+                    tab.getPlayButton().doClick();
+                    assertTrue(tab.isPlaybackRunning());
+
+                    tab.getSyncSimClockCheckBox().doClick();
+                    assertTrue(ionoSvc.isSyncSimClock());
+                    assertFalse(tab.getPlayButton().isEnabled());
+                    assertFalse(tab.isPlaybackRunning());
+                    assertFalse(slider.isEnabled());
+
+                    long targetSim = firstEpoch + 12L * 3600_000L;
+                    tab.updateSimulationClock(targetSim, false, TimeZone.getTimeZone("UTC"));
+                    assertEquals(targetSim, ionoSvc.getActiveEpochMillis());
+                    assertEquals(12, slider.getValue());
+
+                    // Unsync and restart playback to verify dispose() stops Timer and removes listeners
+                    tab.getSyncSimClockCheckBox().doClick();
+                    assertTrue(tab.getPlayButton().isEnabled());
+                    tab.getPlayButton().doClick();
+                    assertTrue(tab.isPlaybackRunning());
+
+                    // Select preset and push to DOP
+                    tab.getObserverCombo().setSelectedItem(IonosphereObserverPreset.AURORAL_OVAL);
+                    assertFalse(ionoSvc.isObserverSyncedToLayer2());
+                    tab.getPushToDopButton().doClick();
+                    assertTrue(ionoSvc.isObserverSyncedToLayer2());
+                    assertEquals(IonosphereObserverPreset.AURORAL_OVAL.getLatDeg(),
+                            geometrySvc.getObserver().latDeg(), 1e-4);
+
+                    // Exercise FlatLaf Light & Dark rendering of all custom panels
+                    for (LookAndFeel laf : List.of(new FlatLightLaf(), new FlatDarkLaf())) {
+                        try {
+                            UIManager.setLookAndFeel(laf);
+                        } catch (Exception ex) {
+                            throw new RuntimeException(ex);
+                        }
+                        SwingUtilities.updateComponentTreeUI(tab);
+                        assertPaintedNonEmpty(tab.getTimeSeriesPanel());
+                        assertPaintedNonEmpty(tab.getRotiTimeSeriesPanel());
+                        assertPaintedNonEmpty(tab.getPolarRotiPanel());
+                        assertPaintedNonEmpty(tab.getDcbPanel());
+                        assertPaintedNonEmpty(tab.getLearnPanel());
+                    }
+                } finally {
+                    tab.dispose();
+                    assertFalse(tab.isPlaybackRunning());
+                    assertEquals(0, activeIonosphereListeners.get());
+                }
+            });
+        } finally {
+            if (prevLaf != null) {
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        UIManager.setLookAndFeel(prevLaf);
+                    } catch (Exception ignored) {
+                    }
+                });
+            }
+            ionoSvc.shutdown();
+            stationSvc.shutdown();
+            geometrySvc.shutdown();
+            gnssSvc.shutdown();
+        }
+    }
+
+    private static void assertPaintedNonEmpty(javax.swing.JComponent comp) {
+        comp.setSize(480, 320);
+        comp.doLayout();
+        BufferedImage img = new BufferedImage(480, 320, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        try {
+            comp.paint(g2);
+        } finally {
+            g2.dispose();
+        }
+        int first = img.getRGB(0, 0);
+        boolean differs = false;
+        for (int y = 0; y < img.getHeight() && !differs; y += 2) {
+            for (int x = 0; x < img.getWidth(); x += 2) {
+                if (img.getRGB(x, y) != first) {
+                    differs = true;
+                    break;
+                }
+            }
+        }
+        assertTrue(differs, "Expected non-empty paint output for " + comp.getClass().getSimpleName());
+    }
+}
