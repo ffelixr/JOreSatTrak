@@ -567,6 +567,14 @@ public class GnssStationService implements AwarenessFeed {
         return latestAnalysis;
     }
 
+    public RinexObservationData getLoadedObservationData() {
+        return loadedObsData;
+    }
+
+    public GnssReferenceStation getLoadedObservationStation() {
+        return loadedObsStation;
+    }
+
     public String getLoadedObsFormat() {
         return loadedObsFormat;
     }
