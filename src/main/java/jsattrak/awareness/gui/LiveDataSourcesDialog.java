@@ -53,6 +53,7 @@ import jsattrak.awareness.config.AuthMode;
 import jsattrak.awareness.config.AwarenessSettings;
 import jsattrak.awareness.config.DataSourceConfig;
 import jsattrak.awareness.gnss.GnssAwarenessService;
+import jsattrak.awareness.gnss.ionosphere.net.IonosphereDataClient;
 import jsattrak.awareness.gnss.net.BroadcastNavClient;
 import jsattrak.awareness.gnss.net.GnssCatalogClient;
 import jsattrak.awareness.gnss.net.GnssStationCatalogClient;
@@ -181,6 +182,7 @@ public class LiveDataSourcesDialog extends JDialog {
         private final BroadcastNavClient broadcastNavClient;
         private final OperatorStatusClient operatorStatusClient;
         private final GnssStationCatalogClient gnssStationCatalogClient;
+        private final IonosphereDataClient ionosphereDataClient;
         private final Runnable onClose;
         private final int preservedDefaultHorizonDays;
         private final boolean preservedGnssShowOrbitRings3d;
@@ -279,6 +281,7 @@ public class LiveDataSourcesDialog extends JDialog {
             this.operatorStatusClient = operatorStatusClient != null ? operatorStatusClient
                     : new OperatorStatusClient();
             this.gnssStationCatalogClient = new GnssStationCatalogClient();
+            this.ionosphereDataClient = new IonosphereDataClient();
             this.onClose = onClose;
 
             setBorder(new EmptyBorder(12, 12, 12, 12));
@@ -1097,7 +1100,7 @@ public class LiveDataSourcesDialog extends JDialog {
                         case GNSS_STATION_CATALOG, GNSS_OBSERVATION_ARCHIVE ->
                             gnssStationCatalogClient.testConnection(snapshot);
                         case IONOSPHERE_TEC_REALTIME, IONOSPHERE_IONEX_ARCHIVE, SPACE_WEATHER_INDICES ->
-                            new ConnectionTestResult(false, 0, 0, "Ionosphere connection test wired in Task 3");
+                            ionosphereDataClient.testConnection(snapshot);
                     };
                 }
 
