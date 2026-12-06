@@ -897,15 +897,28 @@ public class GnssIonosphereService implements AwarenessFeed {
 
     public void loadLocalIonosphereFile(Path file) throws IOException {
         Objects.requireNonNull(file, "file");
+        final long gen = fileLoadGeneration.incrementAndGet();
+        loadLocalIonosphereFileInternal(file, gen);
+    }
+
+    private void loadLocalIonosphereFileInternal(Path file, long expectedGen) throws IOException {
         byte[] raw = Files.readAllBytes(file);
+        if (shutdown || expectedGen != fileLoadGeneration.get()) {
+            return;
+        }
         String fileName = file.getFileName() != null ? file.getFileName().toString() : file.toString();
         String sourceName = "Local: " + fileName;
         String uri = file.toUri().toString();
-        fileLoadGeneration.incrementAndGet();
 
         if (IgsRotiParser.isRotiFile(raw, fileName)) {
             IgsRotiMap roti = IgsRotiParser.parse(raw, fileName, sourceName, uri);
+            if (shutdown || expectedGen != fileLoadGeneration.get()) {
+                return;
+            }
             synchronized (stateLock) {
+                if (shutdown || expectedGen != fileLoadGeneration.get()) {
+                    return;
+                }
                 this.localPolarRotiMap = roti;
                 this.localRotiFileName = fileName;
                 if (this.selectedDatasetChoice.isTraining()) {
@@ -925,7 +938,13 @@ public class GnssIonosphereService implements AwarenessFeed {
 
         IonosphereDataset ds = IonexParser.parse(
                 raw, fileName, IonosphereProductType.LOCAL_IONEX, sourceName, uri, clock.millis());
+        if (shutdown || expectedGen != fileLoadGeneration.get()) {
+            return;
+        }
         synchronized (stateLock) {
+            if (shutdown || expectedGen != fileLoadGeneration.get()) {
+                return;
+            }
             this.localIonexDataset = ds;
             this.localIonexFileName = fileName;
             this.selectedDatasetChoice = IonosphereDatasetChoice.LOCAL_FILE;
@@ -954,7 +973,7 @@ public class GnssIonosphereService implements AwarenessFeed {
                     return;
                 }
                 try {
-                    loadLocalIonosphereFile(file);
+                    loadLocalIonosphereFileInternal(file, gen);
                 } catch (IOException | RuntimeException e) {
                     if (!shutdown && gen == fileLoadGeneration.get()) {
                         updateStatus("Local ionosphere import failed: " + nonBlankError(e), true);
@@ -967,9 +986,20 @@ public class GnssIonosphereService implements AwarenessFeed {
 
     public StationRotiAnalysis loadLocalRinexForRoti(Path file) throws IOException {
         Objects.requireNonNull(file, "file");
+        final long gen = rotiGeneration.incrementAndGet();
+        return loadLocalRinexForRotiInternal(file, gen);
+    }
+
+    private StationRotiAnalysis loadLocalRinexForRotiInternal(Path file, long expectedGen) throws IOException {
         byte[] raw = Files.readAllBytes(file);
+        if (shutdown || expectedGen != rotiGeneration.get()) {
+            return null;
+        }
         String fileName = file.getFileName() != null ? file.getFileName().toString() : file.toString();
         RinexObservationData obs = RinexObservationLoader.parse(raw, fileName);
+        if (shutdown || expectedGen != rotiGeneration.get()) {
+            return null;
+        }
         String sourceLabel = "Local: " + fileName;
 
         double elevMask;
@@ -978,10 +1008,15 @@ public class GnssIonosphereService implements AwarenessFeed {
             elevMask = this.rotiElevMaskDeg;
             shellKm = resolveShellHeightKmLocked();
         }
-        rotiGeneration.incrementAndGet();
         StationRotiAnalysis analysis = RinexRotiCalculator.compute(
                 obs, null, sourceLabel, geometryService.getEphemerisProvider(), elevMask, shellKm);
+        if (shutdown || expectedGen != rotiGeneration.get()) {
+            return null;
+        }
         synchronized (stateLock) {
+            if (shutdown || expectedGen != rotiGeneration.get()) {
+                return null;
+            }
             this.localRinexObs = obs;
             this.localRinexLabel = sourceLabel;
             this.computedStationRoti = analysis;
@@ -1013,7 +1048,7 @@ public class GnssIonosphereService implements AwarenessFeed {
                     return;
                 }
                 try {
-                    loadLocalRinexForRoti(file);
+                    loadLocalRinexForRotiInternal(file, gen);
                 } catch (IOException | RuntimeException e) {
                     if (!shutdown && gen == rotiGeneration.get()) {
                         updateStatus("RINEX ROTI import failed: " + nonBlankError(e), true);
@@ -1148,6 +1183,7 @@ public class GnssIonosphereService implements AwarenessFeed {
         final String sourceLabel;
         final double elevMask;
         final double shellKm;
+        final long gen;
         synchronized (stateLock) {
             if (localRinexObs != null) {
                 obs = localRinexObs;
@@ -1159,17 +1195,17 @@ public class GnssIonosphereService implements AwarenessFeed {
                 String rawSrc = stationService.getLoadedObsSourceName();
                 sourceLabel = (rawSrc != null && !rawSrc.isBlank()) ? "Layer 3: " + rawSrc : "Layer 3 RINEX";
             }
+            if (obs == null) {
+                return;
+            }
             elevMask = this.rotiElevMaskDeg;
             shellKm = resolveShellHeightKmLocked();
-        }
-        if (obs == null) {
-            return;
+            gen = rotiGeneration.incrementAndGet();
         }
         ExecutorService pool = ensureWorkerPool();
         if (pool == null) {
             return;
         }
-        final long gen = rotiGeneration.incrementAndGet();
         try {
             pool.execute(() -> {
                 if (shutdown || gen != rotiGeneration.get()) {

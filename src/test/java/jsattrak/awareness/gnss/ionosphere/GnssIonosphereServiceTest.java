@@ -504,6 +504,96 @@ class GnssIonosphereServiceTest {
         }
     }
 
+    @Test
+    void asyncLocalFileAndRinexLoadsHonorLatestGeneration(@TempDir Path tmpDir) throws Exception {
+        JSatTrak.initOrekitData();
+
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness-settings.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        settings.setGnssFeedEnabled(true);
+        store.save(settings);
+
+        GnssAwarenessService awareness = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), Map.of(), Map.of(), List.of(), FIXED_NOW);
+        awareness.syncSettingsSilently(settings);
+        GnssGeometryService geometry = new GnssGeometryService(awareness, store);
+        GnssStationService stations = new GnssStationService(
+                awareness, geometry, store,
+                tmpDir.resolve("stations-cache.json"),
+                new GnssStationCatalogClient(),
+                List.of(),
+                Clock.fixed(Instant.ofEpochMilli(FIXED_NOW), ZoneOffset.UTC));
+
+        IonosphereDiskCache diskCache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+        GnssIonosphereService service = new GnssIonosphereService(
+                geometry, stations, store,
+                new IonosphereDataClient(
+                        java.net.http.HttpClient.newHttpClient(),
+                        java.time.Duration.ofSeconds(2),
+                        diskCache,
+                        host -> false),
+                diskCache);
+
+        CountDownLatch latestInxLatch = new CountDownLatch(1);
+        CountDownLatch latestRnxLatch = new CountDownLatch(1);
+        service.addListener(new IonosphereListener() {
+            @Override
+            public void onIonosphereDataChanged() {
+                if ("Local: inx3.inx".equals(service.getCurrentProvenance().mapSourceLabel())) {
+                    latestInxLatch.countDown();
+                }
+                if (service.getActiveStationRoti() != null
+                        && "STA300CCC".equals(service.getActiveStationRoti().stationId())) {
+                    latestRnxLatch.countDown();
+                }
+            }
+        });
+
+        try {
+            Path inx1 = tmpDir.resolve("inx1.inx");
+            Path inx2 = tmpDir.resolve("inx2.inx");
+            Path inx3 = tmpDir.resolve("inx3.inx");
+            Files.writeString(inx1, sampleIonexText(-1.0), StandardCharsets.UTF_8);
+            Files.writeString(inx2, sampleIonexText(-2.0), StandardCharsets.UTF_8);
+            Files.writeString(inx3, sampleIonexText(-3.0), StandardCharsets.UTF_8);
+
+            for (int round = 0; round < 5; round++) {
+                service.loadLocalIonosphereFileAsync(inx1);
+                service.loadLocalIonosphereFileAsync(inx2);
+            }
+            service.loadLocalIonosphereFileAsync(inx3);
+
+            assertTrue(latestInxLatch.await(8, TimeUnit.SECONDS),
+                    "Latest async IONEX load must not be invalidated by older queued loads");
+            Thread.sleep(150);
+            assertEquals("Local: inx3.inx", service.getCurrentProvenance().mapSourceLabel());
+            assertEquals(-3.0, service.getActiveDcbs().get(0).biasNs(), 1e-3);
+
+            Path rnx1 = tmpDir.resolve("rnx1.rnx");
+            Path rnx2 = tmpDir.resolve("rnx2.rnx");
+            Path rnx3 = tmpDir.resolve("rnx3.rnx");
+            Files.writeString(rnx1, buildDualFreqRinex("STA100AAA"), StandardCharsets.UTF_8);
+            Files.writeString(rnx2, buildDualFreqRinex("STA200BBB"), StandardCharsets.UTF_8);
+            Files.writeString(rnx3, buildDualFreqRinex("STA300CCC"), StandardCharsets.UTF_8);
+
+            for (int round = 0; round < 5; round++) {
+                service.loadLocalRinexForRotiAsync(rnx1);
+                service.loadLocalRinexForRotiAsync(rnx2);
+            }
+            service.loadLocalRinexForRotiAsync(rnx3);
+
+            assertTrue(latestRnxLatch.await(8, TimeUnit.SECONDS),
+                    "Latest async RINEX ROTI load must not be invalidated by older queued loads");
+            Thread.sleep(150);
+            assertEquals("STA300CCC", service.getActiveStationRoti().stationId());
+        } finally {
+            service.shutdown();
+            stations.shutdown();
+            geometry.shutdown();
+        }
+    }
+
     private static String sampleGlotecGeoJson(String isoTime, double tec, double anomaly) {
         StringBuilder features = new StringBuilder();
         double[] lats = {-30.0, 0.0, 30.0};
