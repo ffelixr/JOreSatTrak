@@ -191,11 +191,24 @@ class IonexParserTest {
 
         byte[] unixZ = unixCompressLzw(plain);
         assertEquals(plain.length, IonexCompressionUtil.decompressIfNeeded(unixZ, "igrg3400.26i.Z").length);
+        assertEquals(plain.length, IonexCompressionUtil.decompressIfNeeded(unixZ, "igrg3400.26i.z").length);
+        assertEquals(plain.length, IonexCompressionUtil.decompressIfNeeded(unixZ, null).length);
+        assertEquals(plain.length, IonexCompressionUtil.decompressIfNeeded(unixZ, "arbitrary_name.bin").length);
+        assertThrows(IOException.class, () ->
+                IonexCompressionUtil.decompressIfNeeded("NOT VALID Z".getBytes(StandardCharsets.UTF_8), "corrupt.26i.z"));
         IonosphereDataset fromZ = IonexParser.parse(
                 unixZ, "igrg3400.26i.Z",
                 IonosphereProductType.IONEX_RAPID, "CDDIS IGS", "https://example.test/igrg3400.26i.Z");
         assertEquals(2, fromZ.getEpochCount());
         assertEquals(22.0, fromZ.getEpochs().get(0).interpolateVtec(0.0, 0.0), 1e-4);
+        IonosphereDataset fromLowerZ = IonexParser.parse(
+                unixZ, "igrg3400.26i.z",
+                IonosphereProductType.IONEX_RAPID, "CDDIS IGS", "https://example.test/igrg3400.26i.z");
+        assertEquals(2, fromLowerZ.getEpochCount());
+        IonosphereDataset fromMagicOnly = IonexParser.parse(
+                unixZ, "downloaded_blob",
+                IonosphereProductType.IONEX_RAPID, "CDDIS IGS", "https://example.test/blob");
+        assertEquals(2, fromMagicOnly.getEpochCount());
 
         IOException emptyEx = assertThrows(IOException.class, () ->
                 IonexParser.parse(new byte[0], "empty.inx", IonosphereProductType.LOCAL_IONEX, "Local", ""));

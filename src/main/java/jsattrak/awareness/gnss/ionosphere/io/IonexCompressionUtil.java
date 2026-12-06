@@ -44,8 +44,16 @@ public final class IonexCompressionUtil {
         }
 
         if (isUnixCompressMagic(raw) || lower.endsWith(".z")) {
+            String filterName;
+            if (safeName.endsWith(".Z")) {
+                filterName = safeName;
+            } else if (lower.endsWith(".z")) {
+                filterName = safeName.substring(0, safeName.length() - 2) + ".Z";
+            } else {
+                filterName = safeName + ".Z";
+            }
             try {
-                DataSource compressed = new DataSource(safeName, () -> new ByteArrayInputStream(raw));
+                DataSource compressed = new DataSource(filterName, () -> new ByteArrayInputStream(raw));
                 DataSource filtered = new UnixCompressFilter().filter(compressed);
                 try (InputStream in = filtered.getOpener().openStreamOnce();
                      ByteArrayOutputStream out = new ByteArrayOutputStream()) {

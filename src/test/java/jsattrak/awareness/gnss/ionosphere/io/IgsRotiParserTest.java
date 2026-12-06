@@ -62,6 +62,8 @@ class IgsRotiParserTest {
         assertTrue(IgsRotiParser.isRotiFile(rotiBytes, "roti3400.26f"));
         assertTrue(IgsRotiParser.isRotiFile(rotiZ, "roti3400.26f.Z"));
         assertTrue(IgsRotiParser.isRotiFile(rotiBytes, "arbitrary_name.txt"));
+        assertTrue(IgsRotiParser.isRotiFile(rotiZ, "arbitrary_name"));
+        assertTrue(IgsRotiParser.isRotiFile(rotiZ, null));
 
         byte[] plainIonexHeader = hdr("     1.0            IONOSPHERE MAPS     GPS", "IONEX VERSION / TYPE")
                 .getBytes(StandardCharsets.UTF_8);
