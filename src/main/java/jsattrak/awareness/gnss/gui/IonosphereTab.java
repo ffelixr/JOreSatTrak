@@ -419,7 +419,16 @@ public class IonosphereTab extends JPanel {
         rotiTable = new JTable(rotiTableModel);
         rotiTable.setRowHeight(20);
         rotiTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        rotiTable.setAutoCreateRowSorter(true);
+        TableRowSorter<RotiTableModel> rotiSorter = new TableRowSorter<>(rotiTableModel);
+        for (int c : new int[]{2, 3, 4, 6}) {
+            rotiSorter.setComparator(c, dblCmp);
+        }
+        rotiSorter.setComparator(7, Comparator.comparingInt(i -> i instanceof Number n ? n.intValue() : 0));
+        rotiTable.setRowSorter(rotiSorter);
+        rotiTable.getColumnModel().getColumn(2).setCellRenderer(new DoubleFormatRenderer("%.3f"));
+        rotiTable.getColumnModel().getColumn(3).setCellRenderer(new DoubleFormatRenderer("%.3f"));
+        rotiTable.getColumnModel().getColumn(4).setCellRenderer(new DoubleFormatRenderer("%.3f"));
+        rotiTable.getColumnModel().getColumn(6).setCellRenderer(new DoubleFormatRenderer("%.1f"));
         rotiTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int viewRow = rotiTable.getSelectedRow();
@@ -1474,20 +1483,25 @@ public class IonosphereTab extends JPanel {
         }
 
         @Override
+        public Class<?> getColumnClass(int col) {
+            return switch (col) {
+                case 2, 3, 4, 6 -> Double.class;
+                case 7 -> Integer.class;
+                default -> String.class;
+            };
+        }
+
+        @Override
         public Object getValueAt(int row, int col) {
             SatelliteRotiSummary s = rows.get(row);
             return switch (col) {
                 case 0 -> s.prnId();
                 case 1 -> s.constellation() != null ? s.constellation().getDisplayName() : "—";
-                case 2 -> Double.isFinite(s.meanRotiTecuPerMin())
-                        ? String.format(Locale.US, "%.3f", s.meanRotiTecuPerMin()) : "—";
-                case 3 -> Double.isFinite(s.p95RotiTecuPerMin())
-                        ? String.format(Locale.US, "%.3f", s.p95RotiTecuPerMin()) : "—";
-                case 4 -> Double.isFinite(s.maxRotiTecuPerMin())
-                        ? String.format(Locale.US, "%.3f", s.maxRotiTecuPerMin()) : "—";
+                case 2 -> s.meanRotiTecuPerMin();
+                case 3 -> s.p95RotiTecuPerMin();
+                case 4 -> s.maxRotiTecuPerMin();
                 case 5 -> s.peakSeverity().getDisplayName();
-                case 6 -> Double.isFinite(s.peakElevationDeg())
-                        ? String.format(Locale.US, "%.1f", s.peakElevationDeg()) : "—";
+                case 6 -> s.peakElevationDeg();
                 case 7 -> s.arcSplits();
                 default -> "";
             };

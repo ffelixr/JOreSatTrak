@@ -17,18 +17,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComboBox;
 import javax.swing.JSlider;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.LookAndFeel;
+import javax.swing.SortOrder;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import jsattrak.awareness.config.AwarenessSettings;
 import jsattrak.awareness.config.AwarenessSettingsStore;
 import jsattrak.awareness.gnss.GnssAwarenessService;
+import jsattrak.awareness.gnss.GnssConstellation;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.geometry.GnssObserverPosition;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
 import jsattrak.awareness.gnss.ionosphere.IonosphereDatasetChoice;
 import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
 import jsattrak.awareness.gnss.ionosphere.IonosphereObserverPreset;
+import jsattrak.awareness.gnss.ionosphere.analysis.RotiSeverity;
+import jsattrak.awareness.gnss.ionosphere.analysis.SatelliteRotiSummary;
+import jsattrak.awareness.gnss.ionosphere.analysis.StationRotiAnalysis;
 import jsattrak.awareness.gnss.ionosphere.net.IonosphereDiskCache;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.gnss.stations.obs.GnssObservationSource;
@@ -227,6 +233,95 @@ class IonosphereTabTest {
                     }
                 });
             }
+            ionoSvc.shutdown();
+            stationSvc.shutdown();
+            geometrySvc.shutdown();
+            gnssSvc.shutdown();
+        }
+    }
+
+    @Test
+    void rotiTableSortsNumericColumnsNumericallyAndHandlesNonFiniteValues(@TempDir Path tmpDir) throws Exception {
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        store.save(settings);
+
+        GnssAwarenessService gnssSvc = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), java.util.Map.of(), java.util.Map.of(), List.of());
+        gnssSvc.syncSettingsSilently(settings);
+        GnssGeometryService geometrySvc = new GnssGeometryService(gnssSvc, store);
+        GnssStationService stationSvc = new GnssStationService(
+                gnssSvc, geometrySvc, store, tmpDir.resolve("stations-cache.json"),
+                null, List.<GnssObservationSource>of(), Clock.fixed(T0, ZoneOffset.UTC));
+
+        StationRotiAnalysis customRoti = new StationRotiAnalysis(
+                "TEST00", "Mock RINEX", T0.toEpochMilli(), T0.toEpochMilli() + 600_000L,
+                15.0, 450.0, true, "El >= 15 deg", 13, 3,
+                10.0, 10.0, RotiSeverity.SEVERE, RotiSeverity.SEVERE,
+                List.of(
+                        new SatelliteRotiSummary("G10", GnssConstellation.GPS, 10, 10, 10,
+                                10.0, 10.0, 10.0, 50.0, 10.0, 10.0, RotiSeverity.SEVERE, RotiSeverity.SEVERE),
+                        new SatelliteRotiSummary("G02", GnssConstellation.GPS, 10, 10, 2,
+                                2.0, 2.0, 2.0, 50.0, 10.0, 2.0, RotiSeverity.SEVERE, RotiSeverity.SEVERE),
+                        new SatelliteRotiSummary("G01", GnssConstellation.GPS, 10, 0, 1,
+                                Double.NaN, Double.NaN, Double.NaN, 50.0, 10.0, Double.NaN, RotiSeverity.QUIET, RotiSeverity.QUIET)),
+                List.of());
+
+        IonosphereDiskCache cache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+        GnssIonosphereService ionoSvc = new GnssIonosphereService(
+                geometrySvc, stationSvc, store, null, cache, Clock.fixed(T0, ZoneOffset.UTC)) {
+            @Override
+            public StationRotiAnalysis getActiveStationRoti() {
+                return customRoti;
+            }
+        };
+
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                IonosphereTab tab = new IonosphereTab(ionoSvc, geometrySvc, stationSvc, List::of);
+                try {
+                    JTable rotiTable = tab.getRotiTable();
+                    assertEquals(3, rotiTable.getRowCount());
+                    assertEquals(Double.class, rotiTable.getModel().getColumnClass(2));
+                    assertEquals(Double.class, rotiTable.getModel().getColumnClass(3));
+                    assertEquals(Double.class, rotiTable.getModel().getColumnClass(4));
+                    assertEquals(Double.class, rotiTable.getModel().getColumnClass(6));
+                    assertEquals(Integer.class, rotiTable.getModel().getColumnClass(7));
+
+                    // Verify numeric sort ascending on Max (col 4): NaN (ordered first), then 2.0, then 10.0
+                    rotiTable.getRowSorter().setSortKeys(
+                            List.of(new javax.swing.RowSorter.SortKey(4, SortOrder.ASCENDING)));
+                    assertEquals("G01", rotiTable.getValueAt(0, 0));
+                    assertEquals("G02", rotiTable.getValueAt(1, 0));
+                    assertEquals("G10", rotiTable.getValueAt(2, 0));
+
+                    // Verify numeric sort ascending on Peak El° (col 6): NaN, then 2.0, then 10.0
+                    rotiTable.getRowSorter().setSortKeys(
+                            List.of(new javax.swing.RowSorter.SortKey(6, SortOrder.ASCENDING)));
+                    assertEquals("G01", rotiTable.getValueAt(0, 0));
+                    assertEquals("G02", rotiTable.getValueAt(1, 0));
+                    assertEquals("G10", rotiTable.getValueAt(2, 0));
+
+                    // Verify integer sort ascending on Arcs (col 7): 1, then 2, then 10 (not "1", "10", "2")
+                    rotiTable.getRowSorter().setSortKeys(
+                            List.of(new javax.swing.RowSorter.SortKey(7, SortOrder.ASCENDING)));
+                    assertEquals("G01", rotiTable.getValueAt(0, 0));
+                    assertEquals("G02", rotiTable.getValueAt(1, 0));
+                    assertEquals("G10", rotiTable.getValueAt(2, 0));
+
+                    // Verify DoubleFormatRenderer formats finite & NaN values cleanly
+                    javax.swing.JLabel nanCell = (javax.swing.JLabel) rotiTable.prepareRenderer(
+                            rotiTable.getCellRenderer(0, 4), 0, 4);
+                    assertEquals("—", nanCell.getText());
+                    javax.swing.JLabel tenCell = (javax.swing.JLabel) rotiTable.prepareRenderer(
+                            rotiTable.getCellRenderer(2, 4), 2, 4);
+                    assertEquals("10.000", tenCell.getText());
+                } finally {
+                    tab.dispose();
+                }
+            });
+        } finally {
             ionoSvc.shutdown();
             stationSvc.shutdown();
             geometrySvc.shutdown();
