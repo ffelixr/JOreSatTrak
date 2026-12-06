@@ -42,6 +42,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /*
@@ -58,17 +59,17 @@ public class AboutDialog extends JDialog implements FadeListener {
     private FadingPanel glassPane;
 
     /** Creates a new instance of AboutDialog */
-    public AboutDialog(String version, JFrame parent, String wwjVersion, String orekitVersion) {
+    public AboutDialog(String version, JFrame parent, String jsatTrakVersion, String wwjVersion, String orekitVersion) {
         super(parent, true);
 
         glassPane = new FadingPanel(this);
         setGlassPane(glassPane);
 
         buildContentPane();
-        addContents(version, wwjVersion, orekitVersion);
+        addContents(version, jsatTrakVersion, wwjVersion, orekitVersion);
         startAnimation();
 
-        setSize(new Dimension(580, 355));
+        setSize(new Dimension(580, 395));
         setResizable(false);
         setLocationRelativeTo(parent);
 
@@ -80,7 +81,7 @@ public class AboutDialog extends JDialog implements FadeListener {
         setContentPane(contentPane);
     } // buildContentPane
 
-    private void addContents(String version, String wwjVersion, String orekitVersion) {
+    private void addContents(String version, String jsatTrakVersion, String wwjVersion, String orekitVersion) {
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(BorderFactory.createEmptyBorder(22, 30, 22, 30));
@@ -150,7 +151,7 @@ public class AboutDialog extends JDialog implements FadeListener {
         JPanel footerPanel = new JPanel(new BorderLayout(20, 0));
         footerPanel.setOpaque(false);
         footerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        footerPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        footerPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
 
         JLabel glpLogo = new JLabel(
                 new ImageIcon(Toolkit.getDefaultToolkit().getImage(getClass().getResource("/icons/lgplv3-88x31.png"))));
@@ -168,37 +169,43 @@ public class AboutDialog extends JDialog implements FadeListener {
         depsPanel.add(depsHeader);
         depsPanel.add(Box.createVerticalStrut(4));
 
+        // Original JSatTrak dependency row
+        ImageIcon jsatTrakIcon = new ImageIcon(
+                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/images/JSatTrakLogo_32.png")));
+        depsPanel.add(createDependencyRow(jsatTrakIcon, jsatTrakVersion));
+
         // WorldWind dependency row
-        JPanel wwjRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        wwjRow.setOpaque(false);
-        wwjRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel wwjIcon = new JLabel(new ImageIcon(
-                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/images/32x32-icon-nasa.png"))));
-        JLabel verText2 = new JLabel(wwjVersion);
-        verText2.setForeground(Color.BLACK);
-        wwjRow.add(wwjIcon);
-        wwjRow.add(verText2);
-        depsPanel.add(wwjRow);
+        ImageIcon wwjIcon = new ImageIcon(
+                Toolkit.getDefaultToolkit().getImage(getClass().getResource("/images/32x32-icon-nasa.png")));
+        depsPanel.add(createDependencyRow(wwjIcon, wwjVersion));
 
         // Orekit dependency row
-        JPanel orekitRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        orekitRow.setOpaque(false);
-        orekitRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         Image orekitImg = new ImageIcon(getClass().getResource("/images/orekit-logo.png"))
                 .getImage()
                 .getScaledInstance(58, 28, Image.SCALE_SMOOTH);
-        JLabel orekitIcon = new JLabel(new ImageIcon(orekitImg));
-        JLabel verText3 = new JLabel(orekitVersion);
-        verText3.setForeground(Color.BLACK);
-        orekitRow.add(orekitIcon);
-        orekitRow.add(verText3);
-        depsPanel.add(orekitRow);
+        depsPanel.add(createDependencyRow(new ImageIcon(orekitImg), orekitVersion));
 
         footerPanel.add(depsPanel, BorderLayout.CENTER);
         form.add(footerPanel);
 
         contentPane.add(form, BorderLayout.CENTER);
     } // addContents
+
+    private JPanel createDependencyRow(ImageIcon icon, String labelText) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel iconLabel = new JLabel(icon, SwingConstants.CENTER);
+        iconLabel.setPreferredSize(new Dimension(60, 32));
+
+        JLabel textLabel = new JLabel(labelText);
+        textLabel.setForeground(Color.BLACK);
+
+        row.add(iconLabel);
+        row.add(textLabel);
+        return row;
+    }
 
     private void startAnimation() {
         animation = new Timer(50, new ActionListener() {
