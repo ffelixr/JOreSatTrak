@@ -99,6 +99,7 @@ import jsattrak.coverage.CoverageAnalyzer;
 import jsattrak.objects.AbstractSatellite;
 import jsattrak.utilities.ECEFModelRenderable;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.utilities.J3DEarthComponent;
 import jsattrak.utilities.OrbitModelRenderable;
@@ -114,6 +115,7 @@ import name.gano.worldwind.layers.Earth.GnssConstellationLayer;
 import name.gano.worldwind.layers.Earth.GnssDopHeatmapLayer;
 import name.gano.worldwind.layers.Earth.GnssStationsLayer;
 import name.gano.worldwind.layers.Earth.GroundStationHudLayer;
+import name.gano.worldwind.layers.Earth.IonosphereHeatmapLayer;
 import name.gano.worldwind.layers.Earth.LaunchSitesLayer;
 import name.gano.worldwind.sunshader.CustomSunPositionProvider;
 import name.gano.worldwind.view.AutoClipBasicOrbitView;
@@ -182,6 +184,8 @@ public class J3DEarthInternalPanel extends javax.swing.JPanel implements J3DEart
     private GnssConstellationLayer.ViewCoordinator gnssCoordinator;
     private GnssDopHeatmapLayer gnssDopHeatmapLayer;
     private GnssDopHeatmapLayer.ViewCoordinator gnssDopCoordinator;
+    private IonosphereHeatmapLayer ionosphereHeatmapLayer;
+    private IonosphereHeatmapLayer.ViewCoordinator ionosphereCoordinator;
     private GnssStationsLayer gnssStationsLayer;
     private GnssStationsLayer.ViewCoordinator gnssStationsCoordinator;
     private boolean smoothViewChanges = true; // for 3D view smoothing (only is set after model/earth view has been changed -needs to be fixed)
@@ -352,12 +356,19 @@ public class J3DEarthInternalPanel extends javax.swing.JPanel implements J3DEart
         //insertBeforeCompass(this.getWwd(), latLongLinesLayer);
         m.getLayers().add(latLongLinesLayer); // add ECI Layer
 
-        // Add DOP heatmap beneath ground sites & GNSS satellites so markers stay sharp
+        // Add DOP and ionosphere heatmaps beneath ground sites & GNSS satellites so markers stay sharp
         gnssDopHeatmapLayer = new GnssDopHeatmapLayer(null);
         m.getLayers().add(gnssDopHeatmapLayer);
         gnssDopCoordinator = new GnssDopHeatmapLayer.ViewCoordinator(
                 wwd,
                 gnssDopHeatmapLayer,
+                LaunchSitesLayer.mjdToEpochMillis(currentMJD));
+
+        ionosphereHeatmapLayer = new IonosphereHeatmapLayer(null);
+        m.getLayers().add(ionosphereHeatmapLayer);
+        ionosphereCoordinator = new IonosphereHeatmapLayer.ViewCoordinator(
+                wwd,
+                ionosphereHeatmapLayer,
                 LaunchSitesLayer.mjdToEpochMillis(currentMJD));
 
         launchSitesLayer = new LaunchSitesLayer(null);
@@ -1502,6 +1513,10 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
         {
             gnssDopCoordinator.refreshForMjd(mjd);
         }
+        if (ionosphereCoordinator != null)
+        {
+            ionosphereCoordinator.refreshForMjd(mjd);
+        }
         
     } // set MJD
     
@@ -1881,6 +1896,39 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
     }
 
     @Override
+    public void setGnssIonosphereService(GnssIonosphereService service)
+    {
+        if (ionosphereCoordinator != null)
+        {
+            ionosphereCoordinator.setGnssIonosphereService(service);
+        }
+    }
+
+    @Override
+    public boolean isShowIonosphereHeatmap()
+    {
+        return ionosphereCoordinator != null && ionosphereCoordinator.isShowIonosphereHeatmap();
+    }
+
+    @Override
+    public void setShowIonosphereHeatmap(boolean enabled)
+    {
+        if (ionosphereCoordinator != null)
+        {
+            ionosphereCoordinator.setShowIonosphereHeatmap(enabled);
+        }
+    }
+
+    @Override
+    public void refreshIonosphereHeatmap()
+    {
+        if (ionosphereCoordinator != null)
+        {
+            ionosphereCoordinator.refreshIonosphereHeatmap();
+        }
+    }
+
+    @Override
     public void dispose()
     {
         if (launchCoordinator != null)
@@ -1894,6 +1942,10 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
         if (gnssDopCoordinator != null)
         {
             gnssDopCoordinator.dispose();
+        }
+        if (ionosphereCoordinator != null)
+        {
+            ionosphereCoordinator.dispose();
         }
         if (gnssStationsCoordinator != null)
         {

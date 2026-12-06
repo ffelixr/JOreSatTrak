@@ -27,6 +27,7 @@ import java.awt.Point;
 import jsattrak.awareness.LiveAwarenessService;
 import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
+import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.gui.JSatTrak;
 import name.gano.worldwind.geom.ECIRadialGrid;
@@ -110,6 +111,11 @@ public interface  J3DEarthComponent
     public default boolean isShowGnssStations() { return false; }
     public default void setShowGnssStations(boolean enabled) {}
     public default void refreshGnssStationsOverlay() {}
+    // Live Awareness GNSS ionosphere heatmap overlay (Layer 4)
+    public default void setGnssIonosphereService(GnssIonosphereService service) {}
+    public default boolean isShowIonosphereHeatmap() { return false; }
+    public default void setShowIonosphereHeatmap(boolean enabled) {}
+    public default void refreshIonosphereHeatmap() {}
     public void dispose();
 
 }
