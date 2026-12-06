@@ -394,4 +394,78 @@ class RinexRotiCalculatorTest {
         double dz = cosLat * n + sinLat * u;
         return new double[]{(obs[0] + dx) / 1000.0, (obs[1] + dy) / 1000.0, (obs[2] + dz) / 1000.0};
     }
+
+    @Test
+    void phaseOnlyFallbackResolvesNullConstellationAndDualFreqUsesPhaseFrequencies() {
+        long t0 = Instant.parse("2024-06-01T00:15:00Z").toEpochMilli();
+        GnssReferenceStation station = testStation(t0);
+
+        // 1) Phase-only sample with sample.constellation() == null for Galileo E05 (E1 + E5a)
+        double fE1 = 1575.42e6;
+        double fE5a = 1176.45e6;
+        double lamE1 = SPEED_OF_LIGHT / fE1;
+        double lamE5a = SPEED_OF_LIGHT / fE5a;
+
+        List<RinexObservationData.EpochRecord> nullConstEpochs = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            long ep = t0 + i * 30_000L;
+            double rho = 23_200_000.0 + i * 90.0;
+            double stec = 25.0 + ((i % 2 == 0) ? 0.0 : 1.5);
+            double i1 = (K_IONO / (fE1 * fE1)) * stec;
+            double i5 = (K_IONO / (fE5a * fE5a)) * stec;
+            RinexObservationData.SatelliteObsSample nullSysPhaseOnly = new RinexObservationData.SatelliteObsSample(
+                    "E05",
+                    null,
+                    Map.of(
+                            PredefinedObservationType.L1C, (rho - i1) / lamE1,
+                            PredefinedObservationType.L5X, (rho - i5) / lamE5a),
+                    Map.of(),
+                    Map.of(),
+                    false,
+                    null);
+            nullConstEpochs.add(epochRecord(ep, "E05", nullSysPhaseOnly));
+        }
+
+        StationRotiAnalysis nullConstAnalysis = RinexRotiCalculator.compute(
+                buildData(station, nullConstEpochs), station, "Null-Const-PhaseOnly", null, 15.0, 450.0);
+        assertEquals(1, nullConstAnalysis.dualFreqSatelliteCount(),
+                "Phase-only fallback must resolve constellation from PRN prefix 'E' when sample.constellation() is null");
+        assertEquals(GnssConstellation.GALILEO, nullConstAnalysis.satelliteSummaries().get(0).constellation());
+        assertEquals(RotiSeverity.SEVERE, nullConstAnalysis.severity());
+
+        // 2) Mismatched code/phase band on GPS: C1C+L1C paired with C2W (1227.60 MHz) + L5X (1176.45 MHz)
+        // Constant STEC = 20.0 TECU, changing range rho, with exact L5X geometry-free scaling -> ZERO false ROT/ROTI!
+        // If f2 were erroneously taken from C2W (1227.60 MHz), phiGf would vary or scale wrong, or MW would falsely slip!
+        List<RinexObservationData.EpochRecord> mismatchedEpochs = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            long ep = t0 + i * 30_000L;
+            double rho = 21_500_000.0 + i * 500.0;
+            double stec = 20.0; // strictly constant STEC -> true ROT = 0, true ROTI = 0
+            double i1 = (K_IONO / (F1_GPS * F1_GPS)) * stec;
+            double i2 = (K_IONO / (F2_GPS * F2_GPS)) * stec;
+            double i5 = (K_IONO / (fE5a * fE5a)) * stec;
+            RinexObservationData.SatelliteObsSample mixed = new RinexObservationData.SatelliteObsSample(
+                    "G08",
+                    GnssConstellation.GPS,
+                    Map.of(
+                            PredefinedObservationType.C1C, rho + i1,
+                            PredefinedObservationType.L1C, (rho - i1) / LAM1_GPS,
+                            PredefinedObservationType.C2W, rho + i2,
+                            PredefinedObservationType.L5X, (rho - i5) / lamE5a),
+                    Map.of(),
+                    Map.of(),
+                    false,
+                    null);
+            mismatchedEpochs.add(epochRecord(ep, "G08", mixed));
+        }
+
+        StationRotiAnalysis mismatchedAnalysis = RinexRotiCalculator.compute(
+                buildData(station, mismatchedEpochs), station, "Mixed-C2W-L5X", null, 15.0, 450.0);
+        assertEquals(1, mismatchedAnalysis.dualFreqSatelliteCount());
+        assertEquals(0, mismatchedAnalysis.totalArcSplits(),
+                "Mismatched C2W/L5X must not trigger false MW cycle slips from mismatched code/phase frequencies");
+        assertTrue(mismatchedAnalysis.maxRotiTecuPerMin() < 1e-4,
+                "Expected ~0 ROTI when using L5X phase frequency for constant STEC, got "
+                        + mismatchedAnalysis.maxRotiTecuPerMin());
+    }
 }

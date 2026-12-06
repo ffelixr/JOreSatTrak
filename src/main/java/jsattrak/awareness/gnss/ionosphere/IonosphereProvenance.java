@@ -75,7 +75,7 @@ public record IonosphereProvenance(
             case SINGLE_FREQ_DELAY_M -> prefix + b.getShortLabel() + " Delay \u2022 " + mapSourceLabel + " (" + mapEpochMode + ")";
             case TEC_ANOMALY_TECU -> prefix + mapSourceLabel + " \u2022 " + anomalyBaselineLabel + " (" + mapEpochMode + ")";
             case VTEC_RMS_TECU -> prefix + "RMS \u2022 " + mapSourceLabel + " (" + mapEpochMode + ")";
-            case IGS_ROTI_MAP -> (trainingScenario ? "TRAINING | " : "") + polarRotiSourceLabel + " (MLAT/MLT\u2192Geo)";
+            case IGS_ROTI_MAP -> prefix + polarRotiSourceLabel + " (MLAT/MLT\u2192Geo)";
         };
     }
 

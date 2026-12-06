@@ -36,8 +36,10 @@ import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.geometry.GnssObserverPosition;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereBand;
 import jsattrak.awareness.gnss.ionosphere.IonosphereDatasetChoice;
 import jsattrak.awareness.gnss.ionosphere.IonosphereMapMetric;
+import jsattrak.awareness.gnss.ionosphere.IonosphereProvenance;
 import jsattrak.awareness.gnss.ionosphere.analysis.ObserverIonosphereAnalysis;
 import jsattrak.awareness.gnss.ionosphere.net.IonosphereDataClient;
 import jsattrak.awareness.gnss.ionosphere.net.IonosphereDiskCache;
@@ -252,6 +254,65 @@ class IonosphereHeatmapLayerTest {
             cb.setSelected(true);
             applyBtn.doClick();
             assertTrue(comp.isShowIonosphereHeatmap(), "Apply must persist checked state to 3D component");
+        } finally {
+            harness.shutdown();
+        }
+    }
+
+    @Test
+    void viewCoordinatorAttachRebuildsOnceAndIgsRotiBadgeUsesPolarRotiSourceWhenRotiMapNull(
+            @TempDir java.nio.file.Path tmpDir) {
+        JSatTrak.initOrekitData();
+        ServiceHarness harness = createHarness(tmpDir);
+        try {
+            GnssIonosphereService svc1 = harness.iono();
+            svc1.setSelectedDatasetChoice(IonosphereDatasetChoice.TRAINING_G4_STORM);
+            svc1.setMapOverlayEnabled(true);
+
+            AtomicInteger rebuildCount = new AtomicInteger();
+            IonosphereHeatmapLayer layer = new IonosphereHeatmapLayer(null) {
+                @Override
+                public void rebuildRenderables(long simEpochMillis) {
+                    rebuildCount.incrementAndGet();
+                    super.rebuildRenderables(simEpochMillis);
+                }
+            };
+            LayerList layers = new LayerList();
+            layers.add(layer);
+            WorldWindow stubWwd = createStubWorldWindow(layers, new AtomicInteger());
+
+            IonosphereHeatmapLayer.ViewCoordinator coordinator =
+                    new IonosphereHeatmapLayer.ViewCoordinator(stubWwd, layer, FIXED_NOW);
+            // Prime hasRebuildEpoch = true on layer
+            coordinator.setGnssIonosphereService(svc1);
+            assertEquals(1, rebuildCount.get(), "Initial attach must rebuild exactly once");
+
+            // Switching to a second service when hasRebuildEpoch == true must still rebuild once, not twice
+            ServiceHarness harness2 = createHarness(tmpDir.resolve("second"));
+            try {
+                GnssIonosphereService svc2 = harness2.iono();
+                svc2.setSelectedDatasetChoice(IonosphereDatasetChoice.TRAINING_QUIET_DAY);
+                svc2.setMapOverlayEnabled(true);
+
+                rebuildCount.set(0);
+                coordinator.setGnssIonosphereService(svc2);
+                assertEquals(1, rebuildCount.get(),
+                        "Re-attaching service when layer already rebuilt must rebuild once, not twice");
+            } finally {
+                coordinator.dispose();
+                harness2.shutdown();
+            }
+
+            // Badge formatting for IGS_ROTI_MAP when rotiMap == null must use polarRotiSourceLabel(), not mapSourceLabel()
+            IonosphereProvenance prov = new IonosphereProvenance(
+                    "NOAA SWPC GloTEC (Live + Anomaly)", "Exact", "30-day median (NOAA GloTEC)",
+                    "NOAA Kp", "CODE DCB", "None", "None", "None", false, false);
+            String badge = IonosphereHeatmapLayer.formatProvenanceBadgeText(
+                    svc1, prov, null, null, IonosphereMapMetric.IGS_ROTI_MAP, IonosphereBand.L1_E1, FIXED_NOW);
+            assertFalse(badge.contains("NOAA SWPC GloTEC"),
+                    "IGS_ROTI_MAP badge with null rotiMap must not attribute to TEC mapSourceLabel: " + badge);
+            assertTrue(badge.contains("None"),
+                    "IGS_ROTI_MAP badge with null rotiMap must show polarRotiSourceLabel ('None'): " + badge);
         } finally {
             harness.shutdown();
         }

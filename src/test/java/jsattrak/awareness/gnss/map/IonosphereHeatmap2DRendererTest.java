@@ -375,6 +375,53 @@ class IonosphereHeatmap2DRendererTest {
         }
     }
 
+    @Test
+    void formatHoverTooltipUsesPolarRotiSourceUnconditionallyForIgsRotiMetric(@TempDir Path tmpDir)
+            throws Exception {
+        JSatTrak.initOrekitData();
+        ServiceHarness harness = createHarness(tmpDir);
+        try {
+            GnssIonosphereService iono = harness.iono();
+            // Load cached GloTEC (so mapSourceLabel != "None"), but NO polar ROTI map (rotiMap == null)
+            Path localIonex = tmpDir.resolve("local.inx");
+            java.nio.file.Files.writeString(localIonex, """
+                         1.0            IONOSPHERE MAPS     GPS                 IONEX VERSION / TYPE
+                      2026    12     6    12     0     0                        EPOCH OF FIRST MAP
+                      2026    12     6    12     0     0                        EPOCH OF LAST MAP
+                         1                                                      # OF MAPS IN FILE
+                      6371.0                                                    BASE RADIUS
+                       450.0 450.0   0.0                                        HGT1 / HGT2 / DHGT
+                         5.0  -5.0  -5.0                                        LAT1 / LAT2 / DLAT
+                       -10.0  10.0  10.0                                        LON1 / LON2 / DLON
+                        -1                                                      EXPONENT
+                                                                                END OF HEADER
+                         1                                                      START OF TEC MAP
+                      2026    12     6    12     0     0                        EPOCH OF CURRENT MAP
+                       5.0 -10.0  10.0  10.0 450.0                              LAT/LON1/LON2/DLON/H
+                      100  100  100
+                       0.0 -10.0  10.0  10.0 450.0                              LAT/LON1/LON2/DLON/H
+                      100  100  100
+                      -5.0 -10.0  10.0  10.0 450.0                              LAT/LON1/LON2/DLON/H
+                      100  100  100
+                         1                                                      END OF TEC MAP
+                                                                                END OF FILE
+                    """.replaceAll("(?m)^ {16}", ""));
+            iono.loadLocalIonosphereFile(localIonex);
+            iono.setMapMetric(IonosphereMapMetric.IGS_ROTI_MAP);
+            iono.setMapOverlayEnabled(true);
+
+            IonosphereHeatmap2DRenderer renderer = new IonosphereHeatmap2DRenderer();
+            String tip = renderer.formatHoverTooltip(iono, true, 65.0, 0.0);
+            assertNotNull(tip);
+            assertFalse(tip.contains("local.inx"),
+                    "IGS_ROTI_MAP tooltip with null rotiMap must not show IONEX mapSourceLabel: " + tip);
+            assertTrue(tip.contains("Source: None"),
+                    "IGS_ROTI_MAP tooltip with null rotiMap must show 'Source: None': " + tip);
+        } finally {
+            harness.shutdown();
+        }
+    }
+
     private static int countNonZeroAlphaPixels(BufferedImage img) {
         int count = 0;
         for (int y = 0; y < img.getHeight(); y++) {

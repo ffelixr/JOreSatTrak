@@ -594,6 +594,92 @@ class GnssIonosphereServiceTest {
         }
     }
 
+    @Test
+    void igsRotiMapProvenanceAndLegendReflectPolarRotiCacheStateIndependently(@TempDir Path tmpDir)
+            throws Exception {
+        JSatTrak.initOrekitData();
+
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness-settings.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        settings.setGnssFeedEnabled(true);
+        store.save(settings);
+
+        GnssAwarenessService awareness = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), Map.of(), Map.of(), List.of(), FIXED_NOW);
+        awareness.syncSettingsSilently(settings);
+        GnssGeometryService geometry = new GnssGeometryService(awareness, store);
+        GnssStationService stations = new GnssStationService(
+                awareness, geometry, store,
+                tmpDir.resolve("stations-cache.json"),
+                new GnssStationCatalogClient(),
+                List.of(),
+                Clock.fixed(Instant.ofEpochMilli(FIXED_NOW), ZoneOffset.UTC));
+
+        // 1) Cached GloTEC + Local IGS ROTI under IGS_ROTI_MAP -> cached() must be false!
+        IonosphereDiskCache diskCache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+        diskCache.putBytes(IonosphereDiskCache.KEY_GLOTEC,
+                sampleGlotecGeoJson("2026-12-06T12:00:00Z", 24.5, 4.2).getBytes(StandardCharsets.UTF_8),
+                FIXED_NOW - 60_000L);
+        diskCache.putBytes(IonosphereDiskCache.KEY_CDDIS_ROTI,
+                sampleIgsRotiText().getBytes(StandardCharsets.UTF_8),
+                FIXED_NOW - 60_000L);
+
+        GnssIonosphereService service = new GnssIonosphereService(
+                geometry, stations, store,
+                new IonosphereDataClient(
+                        java.net.http.HttpClient.newHttpClient(),
+                        java.time.Duration.ofSeconds(2),
+                        diskCache,
+                        host -> false),
+                diskCache);
+        try {
+            service.setMapMetric(IonosphereMapMetric.IGS_ROTI_MAP);
+            IonosphereProvenance cachedRotiProv = service.getCurrentProvenance();
+            assertTrue(cachedRotiProv.cached(), "Cached polar ROTI map must report cached=true");
+            assertTrue(cachedRotiProv.mapLegendLine(IonosphereMapMetric.IGS_ROTI_MAP, IonosphereBand.L1_E1)
+                    .startsWith("Cached | "),
+                    "IGS_ROTI_MAP legend must include 'Cached | ' when cached, got: "
+                            + cachedRotiProv.mapLegendLine(IonosphereMapMetric.IGS_ROTI_MAP, IonosphereBand.L1_E1));
+
+            // Now load a local ROTI file over cached GloTEC: active polar ROTI is local, NOT cached!
+            Path localRoti = tmpDir.resolve("roti3400.26f");
+            Files.writeString(localRoti, sampleIgsRotiText(), StandardCharsets.UTF_8);
+            service.loadLocalIonosphereFile(localRoti);
+            service.setMapMetric(IonosphereMapMetric.IGS_ROTI_MAP);
+
+            IonosphereProvenance localRotiProv = service.getCurrentProvenance();
+            assertFalse(localRotiProv.cached(),
+                    "IGS_ROTI_MAP with local ROTI over cached GloTEC must report cached=false");
+            assertFalse(localRotiProv.mapLegendLine(IonosphereMapMetric.IGS_ROTI_MAP, IonosphereBand.L1_E1)
+                    .startsWith("Cached | "));
+        } finally {
+            service.shutdown();
+            stations.shutdown();
+            geometry.shutdown();
+        }
+    }
+
+    private static String sampleIgsRotiText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(ionexLine("     1.0            ROTI MAPS           GPS", "IONEX VERSION / TYPE"));
+        sb.append(ionexLine("  2026    12     6    12     0     0", "EPOCH OF FIRST MAP"));
+        sb.append(ionexLine("    60.0  70.0   5.0", "MLAT1 / MLAT2 / DMLAT"));
+        sb.append(ionexLine("     0.0  24.0  12.0", "MLT1 / MLT2 / DMLT"));
+        sb.append(ionexLine("    -2", "EXPONENT"));
+        sb.append(ionexLine("", "END OF HEADER"));
+        sb.append(ionexLine("     1", "START OF ROTI MAP"));
+        sb.append(ionexLine("  2026    12     6    12     0     0", "EPOCH OF CURRENT MAP"));
+        for (double mlat : new double[]{60.0, 65.0, 70.0}) {
+            sb.append(ionexLine(String.format(Locale.US, "  %5.1f%6.1f%6.1f%6.1f",
+                    mlat, 0.0, 24.0, 12.0), "MLAT/MLT1/MLT2/DMLT"));
+            sb.append(String.format(Locale.US, "%5d%5d%5d%n", 120, 120, 120));
+        }
+        sb.append(ionexLine("     1", "END OF ROTI MAP"));
+        sb.append(ionexLine("", "END OF FILE"));
+        return sb.toString();
+    }
+
     private static String sampleGlotecGeoJson(String isoTime, double tec, double anomaly) {
         StringBuilder features = new StringBuilder();
         double[] lats = {-30.0, 0.0, 30.0};

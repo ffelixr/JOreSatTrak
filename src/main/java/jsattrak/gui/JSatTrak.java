@@ -87,6 +87,7 @@ import jguiserver.GuiServer;
 import jsattrak.awareness.AwarenessStateListener;
 import jsattrak.awareness.LaunchRecord;
 import jsattrak.awareness.LiveAwarenessService;
+import jsattrak.awareness.config.AwarenessSettings;
 import jsattrak.awareness.config.AwarenessSettingsStore;
 import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.GnssSatelliteState;
@@ -2175,28 +2176,15 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
         // update times in 3D windows
         long simEpochMillis = currentJulianDate.getTimeInMillis();
-        if (gnssStationService != null) {
-            gnssStationService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
-        }
-        if (gnssIonosphereService != null) {
-            gnssIonosphereService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
-        }
         boolean refresh3dGnss = gnssAwarenessService != null
                 && (lastGnssEpochMillis == Long.MIN_VALUE
                         || gnssAwarenessService.hasCrossedNoticeBoundary(lastGnssEpochMillis, simEpochMillis));
-        boolean refresh3dIonosphere = refresh3dGnss
-                || (gnssIonosphereService != null
-                        && gnssIonosphereService.isMapOverlayEnabled()
-                        && gnssIonosphereService.isSyncSimClock());
         lastGnssEpochMillis = simEpochMillis;
         for (J3DEarthPanel threeDPanel : threeDWindowVec) {
             threeDPanel.setMJD(currentJulianDate.getMJD());
             if (refresh3dGnss) {
                 threeDPanel.refreshGnssOverlay(simEpochMillis);
                 threeDPanel.refreshGnssDopHeatmap(simEpochMillis);
-            }
-            if (refresh3dIonosphere) {
-                threeDPanel.refreshIonosphereHeatmap();
             }
         }
         for (J3DEarthInternalPanel threeDPanel : threeDInternalWindowVec) {
@@ -2205,9 +2193,12 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 threeDPanel.refreshGnssOverlay(simEpochMillis);
                 threeDPanel.refreshGnssDopHeatmap(simEpochMillis);
             }
-            if (refresh3dIonosphere) {
-                threeDPanel.refreshIonosphereHeatmap();
-            }
+        }
+        if (gnssStationService != null) {
+            gnssStationService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
+        }
+        if (gnssIonosphereService != null) {
+            gnssIonosphereService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
         }
 
         // update any other time dependant objects
@@ -4475,9 +4466,21 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         LiveDataSourcesDialog dialog = new LiveDataSourcesDialog(this, liveAwarenessService, gnssAwarenessService);
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
-        if (dialog.isSaved() && gnssIonosphereService != null && gnssIonosphereService.isMapOverlayEnabled()) {
-            gnssIonosphereService.refreshNowAsync();
+        if (dialog.isSaved()) {
+            handleLiveDataSourcesSaved(liveAwarenessService, gnssIonosphereService);
         }
+    }
+
+    public static void handleLiveDataSourcesSaved(
+            LiveAwarenessService liveSvc, GnssIonosphereService ionoSvc) {
+        if (ionoSvc == null) {
+            return;
+        }
+        AwarenessSettings saved = liveSvc != null ? liveSvc.getSettings() : null;
+        if (saved != null && saved.isGnssFeedEnabled()) {
+            ionoSvc.activate(false);
+        }
+        ionoSvc.refreshNowAsync();
     }
 
     public void showGnssHelpDialog() {

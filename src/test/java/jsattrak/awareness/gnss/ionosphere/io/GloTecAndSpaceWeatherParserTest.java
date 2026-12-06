@@ -157,4 +157,32 @@ class GloTecAndSpaceWeatherParserTest {
         assertThrows(IOException.class, () -> SpaceWeatherJsonParser.parseCombined(null, null, null, fetchedAt));
         assertThrows(IOException.class, () -> SpaceWeatherJsonParser.parseCombined("{invalid", dstHeaderArray, f107HeaderArray, fetchedAt));
     }
+
+    @Test
+    void parseSeriesSafelySkipsNonFeatureCollectionArrayPayloadsAndUnwrapsFeatureCollectionArrays()
+            throws Exception {
+        String validFrame = """
+                {
+                  "type": "FeatureCollection",
+                  "features": [
+                    {
+                      "type": "Feature",
+                      "geometry": { "type": "Point", "coordinates": [0.0, 40.0] },
+                      "properties": { "tec": 22.0, "anomaly": 1.5, "time": "2026-12-06T12:00:00Z" }
+                    }
+                  ]
+                }
+                """;
+        String indexArray = """
+                [{"url":"/products/glotec/f1.geojson","time_tag":"2026-12-06T12:00:00Z"}]
+                """;
+        String wrappedFeatureCollectionArray = "[" + validFrame + "]";
+
+        IonosphereDataset ds = GloTecGeoJsonParser.parseSeries(
+                List.of(indexArray, wrappedFeatureCollectionArray),
+                "NOAA SWPC GloTEC",
+                "https://services.swpc.noaa.gov/products/glotec/");
+        assertEquals(1, ds.getEpochCount());
+        assertEquals(22.0, ds.getEpochs().get(0).interpolateVtec(40.0, 0.0), 1e-4);
+    }
 }

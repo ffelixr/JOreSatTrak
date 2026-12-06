@@ -35,8 +35,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPOutputStream;
+import jsattrak.awareness.LiveAwarenessService;
 import jsattrak.awareness.config.AuthMode;
 import jsattrak.awareness.config.AwarenessSettings;
 import jsattrak.awareness.config.AwarenessSettingsStore;
@@ -634,5 +636,62 @@ class GnssIonosphereEndToEndTest {
             bitCount -= 8;
         }
         return out.toByteArray();
+    }
+
+    @Test
+    void savingLiveDataSourcesRefreshesIonosphereEvenWhenMapOverlayUncheckedAndRespectsGnssFeedEnabled(
+            @TempDir Path tmpDir) throws Exception {
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        settings.setGnssFeedEnabled(true);
+        store.save(settings);
+
+        LiveAwarenessService liveSvc = LiveAwarenessService.createForTestWithLaunches(tmpDir, List.of());
+        liveSvc.updateSettings(settings);
+        GnssAwarenessService gnssSvc = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), Map.of(), Map.of(), List.of(), FIXED_NOW);
+        gnssSvc.syncSettingsSilently(settings);
+        GnssGeometryService geometry = new GnssGeometryService(gnssSvc, store);
+        GnssStationService stations = new GnssStationService(
+                gnssSvc, geometry, store, tmpDir.resolve("stations.json"),
+                new GnssStationCatalogClient(), List.of(),
+                Clock.fixed(Instant.ofEpochMilli(FIXED_NOW), ZoneOffset.UTC));
+        IonosphereDiskCache diskCache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+
+        AtomicInteger refreshCalls = new AtomicInteger();
+        GnssIonosphereService ionoSvc = new GnssIonosphereService(
+                geometry, stations, store, null, diskCache) {
+            @Override
+            public void refreshNowAsync() {
+                AwarenessSettings s = store.load();
+                if (s.isGnssFeedEnabled()) {
+                    refreshCalls.incrementAndGet();
+                }
+            }
+        };
+        try {
+            assertFalse(ionoSvc.isMapOverlayEnabled(), "Show on maps defaults to false");
+            assertFalse(ionoSvc.isActivated());
+            JSatTrak.handleLiveDataSourcesSaved(liveSvc, ionoSvc);
+            assertTrue(ionoSvc.isActivated(),
+                    "Saving Live Data Sources with gnssFeedEnabled=true must activate ionosphere service");
+            assertEquals(1, refreshCalls.get(),
+                    "Saving Live Data Sources must refresh ionosphere even when Show on maps is unchecked");
+
+            // Now disable gnssFeedEnabled and verify refresh is skipped
+            settings.setGnssFeedEnabled(false);
+            store.save(settings);
+            liveSvc.updateSettings(settings);
+            JSatTrak.handleLiveDataSourcesSaved(liveSvc, ionoSvc);
+            assertEquals(1, refreshCalls.get(),
+                    "Disabled gnssFeedEnabled must not trigger ionosphere refresh");
+        } finally {
+            ionoSvc.shutdown();
+            stations.shutdown();
+            geometry.shutdown();
+            gnssSvc.shutdown();
+            liveSvc.shutdown();
+        }
     }
 }

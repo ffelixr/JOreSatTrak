@@ -411,6 +411,133 @@ class IonosphereDataClientTest {
         }
     }
 
+    @Test
+    void glotecHtmlDirectoryWithGeojson2dUrtJsonExpandsIndexInsteadOfParsingIndexAsGeoJson(@TempDir Path cacheDir)
+            throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            server.createContext("/glotec/", exchange -> {
+                String path = exchange.getRequestURI().getPath();
+                if (path.endsWith("/glotec/")) {
+                    sendHtml(exchange, """
+                            <html><body>
+                            <a href="geojson_2d_urt.json">geojson_2d_urt.json</a>
+                            <a href="glotec_20261206T100000Z.geojson">glotec_20261206T100000Z.geojson</a>
+                            <a href="glotec_20261206T110000Z.geojson">glotec_20261206T110000Z.geojson</a>
+                            </body></html>
+                            """);
+                } else if (path.endsWith("/glotec/geojson_2d_urt.json")) {
+                    sendJson(exchange, 200, """
+                            [
+                              {"url":"/glotec/frames/urt_1100.geojson","time_tag":"2026-12-06T11:00:00Z"},
+                              {"url":"/glotec/frames/urt_1200.geojson","time_tag":"2026-12-06T12:00:00Z"}
+                            ]
+                            """);
+                } else if (path.endsWith("/glotec/frames/urt_1100.geojson")) {
+                    sendJson(exchange, 200, sampleGloTecFrame("2026-12-06T11:00:00Z", 21.0));
+                } else if (path.endsWith("/glotec/frames/urt_1200.geojson")) {
+                    sendJson(exchange, 200, sampleGloTecFrame("2026-12-06T12:00:00Z", 26.5));
+                } else if (path.endsWith("glotec_20261206T100000Z.geojson")) {
+                    sendJson(exchange, 200, sampleGloTecFrame("2026-12-06T10:00:00Z", 18.0));
+                } else if (path.endsWith("glotec_20261206T110000Z.geojson")) {
+                    sendJson(exchange, 200, sampleGloTecFrame("2026-12-06T11:00:00Z", 21.0));
+                } else {
+                    exchange.sendResponseHeaders(404, -1);
+                    exchange.close();
+                }
+            });
+            server.start();
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+
+            DataSourceConfig glotec = new DataSourceConfig(
+                    "glotec", DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME, "NOAA",
+                    "NOAA GloTEC", base + "/glotec/", true, 1, AuthMode.NONE, "", "", "", 30, false);
+            IonosphereDataClient client = new IonosphereDataClient(
+                    HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
+                    Duration.ofSeconds(10),
+                    new IonosphereDiskCache(cacheDir),
+                    host -> false);
+
+            IonosphereDataClient.LiveSyncResult result = client.fetchAllEnabled(List.of(glotec), FIXED_NOW);
+            assertTrue(result.anySucceeded(), "Expected GloTEC sync to succeed, warnings=" + result.warnings());
+            assertNotNull(result.glotecDataset());
+            assertEquals(2, result.glotecDataset().getEpochCount());
+            assertEquals(Instant.parse("2026-12-06T12:00:00Z").toEpochMilli(),
+                    result.glotecDataset().getLastEpochMillis());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void multiHopRedirectBounceDoesNotReattachBearerTokenAfterUntrustedHop(@TempDir Path cacheDir) throws Exception {
+        byte[] cddisIonexZ = unixCompressLzw(buildMinimalIonexBytes(27.0));
+        AtomicReference<String> untrustedHopAuth = new AtomicReference<>("UNSET");
+        AtomicReference<String> finalTrustedHopAuth = new AtomicReference<>("UNSET");
+
+        HttpServer originServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        HttpServer untrustedServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        HttpServer trustedAuthServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            int untrustedPort = untrustedServer.getAddress().getPort();
+            int trustedPort = trustedAuthServer.getAddress().getPort();
+
+            originServer.createContext("/cddis/", exchange -> {
+                String path = exchange.getRequestURI().getPath();
+                if (path.endsWith("/cddis/")) {
+                    sendHtml(exchange, "<a href=\"2026/340/igrg3400.26i.Z\">igrg3400.26i.Z</a>");
+                } else if (path.endsWith("igrg3400.26i.Z")) {
+                    exchange.getResponseHeaders().add("Location",
+                            "http://127.0.0.1:" + untrustedPort + "/bounce");
+                    exchange.sendResponseHeaders(302, -1);
+                    exchange.close();
+                } else {
+                    exchange.sendResponseHeaders(404, -1);
+                    exchange.close();
+                }
+            });
+
+            untrustedServer.createContext("/bounce", exchange -> {
+                untrustedHopAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                exchange.getResponseHeaders().add("Location",
+                        "http://localhost:" + trustedPort + "/earthdata/igrg3400.26i.Z");
+                exchange.sendResponseHeaders(302, -1);
+                exchange.close();
+            });
+
+            trustedAuthServer.createContext("/earthdata/igrg3400.26i.Z", exchange -> {
+                finalTrustedHopAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                sendBytes(exchange, 200, "application/x-compress", cddisIonexZ);
+            });
+
+            originServer.start();
+            untrustedServer.start();
+            trustedAuthServer.start();
+
+            String originBase = "http://127.0.0.1:" + originServer.getAddress().getPort();
+            IonosphereDataClient client = new IonosphereDataClient(
+                    HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
+                    Duration.ofSeconds(10),
+                    new IonosphereDiskCache(cacheDir),
+                    "localhost"::equalsIgnoreCase);
+
+            DataSourceConfig cddis = new DataSourceConfig(
+                    "cddis", DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE, "CDDIS",
+                    "CDDIS IGS IONEX", originBase + "/cddis/", true, 3,
+                    AuthMode.BEARER_TOKEN, "", "secret-bounce-token", "", 360, false);
+
+            IonosphereDataClient.LiveSyncResult result = client.fetchAllEnabled(List.of(cddis), FIXED_NOW);
+            assertNotNull(result.cddisIonexDataset());
+            assertNull(untrustedHopAuth.get(), "Untrusted intermediate hop must not receive Bearer token");
+            assertNull(finalTrustedHopAuth.get(),
+                    "Trusted hop after an untrusted redirect hop must NOT re-attach Bearer token");
+        } finally {
+            originServer.stop(0);
+            untrustedServer.stop(0);
+            trustedAuthServer.stop(0);
+        }
+    }
+
     private static void sendHtml(HttpExchange exchange, String html) throws IOException {
         sendBytes(exchange, 200, "text/html; charset=utf-8", html.getBytes(StandardCharsets.UTF_8));
     }

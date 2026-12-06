@@ -47,7 +47,9 @@ import jsattrak.awareness.gnss.gui.GnssGeometryTab;
 import jsattrak.awareness.gnss.gui.GnssStationsTab;
 import jsattrak.awareness.gnss.gui.IonosphereTab;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereDatasetChoice;
 import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
+import jsattrak.awareness.gnss.ionosphere.IonosphereMapMetric;
 import jsattrak.awareness.gnss.ionosphere.IonosphereProvenance;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
@@ -625,9 +627,32 @@ public class LiveAwarenessInternalFrame extends JInternalFrame {
                 statusColor = mutedForeground();
                 statusTooltip = prov.compactSummary();
             } else {
-                statusText = "Not synced yet (click Refresh to fetch)";
-                statusColor = mutedForeground();
-                statusTooltip = prov.compactSummary();
+                boolean localIonexActive = ionosphereService.getSelectedDatasetChoice() == IonosphereDatasetChoice.LOCAL_FILE
+                        && ionosphereService.getActiveDataset() != null;
+                boolean localPolarRotiActive = prov.polarRotiSourceLabel().startsWith("Local:");
+                boolean localStationRotiActive = prov.stationRotiSourceLabel().contains("Local:");
+                if (localIonexActive || localPolarRotiActive || localStationRotiActive) {
+                    String rawLabel;
+                    if (ionosphereService.getMapMetric() == IonosphereMapMetric.IGS_ROTI_MAP && localPolarRotiActive) {
+                        rawLabel = prov.polarRotiSourceLabel();
+                    } else if (localIonexActive) {
+                        rawLabel = prov.mapSourceLabel();
+                    } else if (localPolarRotiActive) {
+                        rawLabel = prov.polarRotiSourceLabel();
+                    } else {
+                        rawLabel = prov.stationRotiSourceLabel();
+                    }
+                    String cleanLabel = rawLabel.startsWith("Local: ")
+                            ? rawLabel.substring("Local: ".length()).trim()
+                            : rawLabel;
+                    statusText = "Local \u00B7 " + cleanLabel;
+                    statusColor = mutedForeground();
+                    statusTooltip = prov.compactSummary();
+                } else {
+                    statusText = "Not synced yet (click Refresh to fetch)";
+                    statusColor = mutedForeground();
+                    statusTooltip = prov.compactSummary();
+                }
             }
         } else {
             boolean stale = isStationsActive ? stationService.isDataStale()

@@ -721,7 +721,7 @@ public class IonosphereHeatmap2DRenderer {
             sb.append("<br/>IGS Polar ROTI: <b>").append(rotiStr).append("</b>");
         }
 
-        String activeSource = (metric == IonosphereMapMetric.IGS_ROTI_MAP && rotiMap != null)
+        String activeSource = (metric == IonosphereMapMetric.IGS_ROTI_MAP)
                 ? prov.polarRotiSourceLabel()
                 : prov.mapSourceLabel();
         String modeStr = (metric == IonosphereMapMetric.IGS_ROTI_MAP)

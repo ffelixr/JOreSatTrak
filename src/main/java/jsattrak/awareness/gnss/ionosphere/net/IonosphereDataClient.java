@@ -297,21 +297,37 @@ public class IonosphereDataClient {
             return new GlotecFetchResult(ds, root.bytes);
         }
 
-        List<GlotecFrameRef> refs;
+        List<GlotecFrameRef> refs = List.of();
         URI listingUri = root.finalUri;
         if (text.startsWith("[")) {
             refs = parseGlotecJsonIndex(text, listingUri);
+            if (refs.isEmpty()) {
+                IonosphereDataset ds = GloTecGeoJsonParser.parseSeries(
+                        List.of(text), sourceName, listingUri.toString(), nowMillis);
+                return new GlotecFetchResult(ds, text.getBytes(StandardCharsets.UTF_8));
+            }
         } else {
-            String jsonIndexHref = findLinkMatching(text,
-                    href -> href.toLowerCase(Locale.US).endsWith(".json")
-                            && href.toLowerCase(Locale.US).contains("index"));
+            String jsonIndexHref = findGlotecJsonIndexHref(text);
             if (jsonIndexHref != null) {
                 URI indexUri = listingUri.resolve(jsonIndexHref);
                 FetchPayload indexPayload = fetchWithManualRedirects(indexUri.toString(), source);
                 listingUri = indexPayload.finalUri;
-                refs = parseGlotecJsonIndex(
-                        new String(indexPayload.bytes, StandardCharsets.UTF_8).trim(), listingUri);
-            } else {
+                String indexText = new String(indexPayload.bytes, StandardCharsets.UTF_8).trim();
+                if (indexText.startsWith("{")) {
+                    IonosphereDataset ds = GloTecGeoJsonParser.parseSeries(
+                            List.of(indexText), sourceName, listingUri.toString(), nowMillis);
+                    return new GlotecFetchResult(ds, indexPayload.bytes);
+                }
+                if (indexText.startsWith("[")) {
+                    refs = parseGlotecJsonIndex(indexText, listingUri);
+                    if (refs.isEmpty()) {
+                        IonosphereDataset ds = GloTecGeoJsonParser.parseSeries(
+                                List.of(indexText), sourceName, listingUri.toString(), nowMillis);
+                        return new GlotecFetchResult(ds, indexPayload.bytes);
+                    }
+                }
+            }
+            if (refs.isEmpty()) {
                 refs = parseGlotecHtmlLinks(text, listingUri);
             }
         }
@@ -321,7 +337,8 @@ public class IonosphereDataClient {
         }
 
         List<GlotecFrameRef> selected = selectGlotecFrames(refs, maxFrames);
-        List<String> frames = fetchGlotecFramesBounded(selected, source);
+        List<FetchedGlotecFrame> fetchedFrames = fetchGlotecFramesBounded(selected, source);
+        List<String> frames = expandFetchedGlotecFrames(fetchedFrames, source, maxFrames);
         if (frames.isEmpty()) {
             throw new IOException("All GloTEC frame downloads failed for " + sourceName);
         }
@@ -340,14 +357,71 @@ public class IonosphereDataClient {
         return new GlotecFetchResult(dataset, cacheBytes);
     }
 
-    private List<String> fetchGlotecFramesBounded(List<GlotecFrameRef> selected, DataSourceConfig source)
+    private static String findGlotecJsonIndexHref(String html) {
+        String explicitIndex = findLinkMatching(html, href -> {
+            String lower = href.toLowerCase(Locale.US);
+            return lower.endsWith(".json") && lower.contains("index");
+        });
+        if (explicitIndex != null) {
+            return explicitIndex;
+        }
+        return findLinkMatching(html, href -> {
+            String lower = href.toLowerCase(Locale.US);
+            return lower.endsWith(".json") && lower.contains("urt");
+        });
+    }
+
+    private List<String> expandFetchedGlotecFrames(
+            List<FetchedGlotecFrame> fetchedFrames, DataSourceConfig source, int maxFrames)
+            throws InterruptedException {
+        List<String> frames = new ArrayList<>(fetchedFrames.size());
+        for (FetchedGlotecFrame fetched : fetchedFrames) {
+            String trimmed = fetched.body != null ? fetched.body.trim() : "";
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith("[")) {
+                try {
+                    List<GlotecFrameRef> nestedRefs = parseGlotecJsonIndex(trimmed, fetched.uri);
+                    if (!nestedRefs.isEmpty()) {
+                        List<GlotecFrameRef> nestedSelected = selectGlotecFrames(nestedRefs, maxFrames);
+                        for (FetchedGlotecFrame nested : fetchGlotecFramesBounded(nestedSelected, source)) {
+                            String nestedBody = nested.body != null ? nested.body.trim() : "";
+                            if (nestedBody.startsWith("{")) {
+                                frames.add(nestedBody);
+                            }
+                        }
+                        continue;
+                    }
+                    JsonElement parsed = JsonParser.parseString(trimmed);
+                    if (parsed.isJsonArray()) {
+                        for (JsonElement elem : parsed.getAsJsonArray()) {
+                            if (elem != null && elem.isJsonObject()
+                                    && elem.getAsJsonObject().has("features")) {
+                                frames.add(elem.toString());
+                            }
+                        }
+                    }
+                } catch (IOException | JsonParseException ignored) {
+                }
+            } else if (trimmed.startsWith("{")) {
+                frames.add(trimmed);
+            }
+        }
+        return frames;
+    }
+
+    private List<FetchedGlotecFrame> fetchGlotecFramesBounded(List<GlotecFrameRef> selected, DataSourceConfig source)
             throws InterruptedException {
         if (selected.size() <= 1) {
-            List<String> single = new ArrayList<>(1);
+            List<FetchedGlotecFrame> single = new ArrayList<>(1);
             for (GlotecFrameRef ref : selected) {
                 try {
                     FetchPayload p = fetchWithManualRedirects(ref.uri.toString(), source);
-                    single.add(new String(p.bytes, StandardCharsets.UTF_8));
+                    String body = new String(p.bytes, StandardCharsets.UTF_8);
+                    if (!body.isBlank()) {
+                        single.add(new FetchedGlotecFrame(p.finalUri, body));
+                    }
                 } catch (IOException ignored) {
                 }
             }
@@ -357,23 +431,24 @@ public class IonosphereDataClient {
         ExecutorService framePool = Executors.newFixedThreadPool(
                 Math.min(4, selected.size()), daemonFactory("glotec-frame-"));
         try {
-            List<Future<String>> futures = new ArrayList<>(selected.size());
+            List<Future<FetchedGlotecFrame>> futures = new ArrayList<>(selected.size());
             for (GlotecFrameRef ref : selected) {
                 futures.add(framePool.submit(() -> {
                     try {
                         FetchPayload p = fetchWithManualRedirects(ref.uri.toString(), source);
-                        return new String(p.bytes, StandardCharsets.UTF_8);
+                        String body = new String(p.bytes, StandardCharsets.UTF_8);
+                        return !body.isBlank() ? new FetchedGlotecFrame(p.finalUri, body) : null;
                     } catch (IOException e) {
                         return null;
                     }
                 }));
             }
-            List<String> frames = new ArrayList<>(selected.size());
-            for (Future<String> f : futures) {
+            List<FetchedGlotecFrame> frames = new ArrayList<>(selected.size());
+            for (Future<FetchedGlotecFrame> f : futures) {
                 try {
-                    String s = f.get();
-                    if (s != null && !s.isBlank()) {
-                        frames.add(s);
+                    FetchedGlotecFrame item = f.get();
+                    if (item != null) {
+                        frames.add(item);
                     }
                 } catch (ExecutionException ignored) {
                 }
@@ -908,6 +983,7 @@ public class IonosphereDataClient {
         }
 
         URI currentUri = originalUri;
+        boolean authAllowed = true;
         DataSourceConfig activeSourceForHop = source;
 
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -939,8 +1015,10 @@ public class IonosphereDataClient {
                 } catch (IllegalArgumentException e) {
                     throw new IOException("Invalid redirect Location '" + location + "' from " + currentUri, e);
                 }
-                boolean allowAuth = shouldAttachAuthOnRedirect(originalUri, nextUri);
-                activeSourceForHop = allowAuth ? source : null;
+                authAllowed = authAllowed
+                        && shouldAttachAuthOnRedirect(currentUri, nextUri)
+                        && shouldAttachAuthOnRedirect(originalUri, nextUri);
+                activeSourceForHop = authAllowed ? source : null;
                 currentUri = nextUri;
                 continue;
             }
@@ -1342,6 +1420,9 @@ public class IonosphereDataClient {
     }
 
     record GlotecFrameRef(URI uri, Long timestampMillis) {
+    }
+
+    private record FetchedGlotecFrame(URI uri, String body) {
     }
 
     private record GlotecFetchResult(IonosphereDataset dataset, byte[] cachedJsonBytes) {

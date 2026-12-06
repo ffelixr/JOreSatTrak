@@ -147,7 +147,10 @@ public final class RinexRotiCalculator {
                     continue;
                 }
 
-                DualPhaseSample dual = extractDualPhase(sample);
+                GnssConstellation sys = sample.constellation() != null
+                        ? sample.constellation()
+                        : (!prn.isEmpty() ? GnssConstellation.fromPrefix(prn.charAt(0)) : null);
+                DualPhaseSample dual = extractDualPhase(sample, sys);
                 if (dual == null) {
                     continue;
                 }
@@ -166,9 +169,6 @@ public final class RinexRotiCalculator {
                             - wlFactor * (dual.c1Meters() / lam1 + dual.c2Meters() / lam2);
                 }
 
-                GnssConstellation sys = sample.constellation() != null
-                        ? sample.constellation()
-                        : GnssConstellation.fromPrefix(prn.charAt(0));
                 constByPrn.putIfAbsent(prn, sys);
 
                 ArcObs cur = new ArcObs(
@@ -306,21 +306,29 @@ public final class RinexRotiCalculator {
                 allEpochPoints);
     }
 
-    private static DualPhaseSample extractDualPhase(RinexObservationData.SatelliteObsSample sample) {
+    private static DualPhaseSample extractDualPhase(
+            RinexObservationData.SatelliteObsSample sample, GnssConstellation sys) {
         RinexObservationData.DualFreqObs df = sample.selectDualFreqPair();
         if (df != null) {
-            boolean hasLli = ((sample.lliFlags(df.l1Type()) & 1) != 0)
-                    || ((sample.lliFlags(df.l2Type()) & 1) != 0);
-            return new DualPhaseSample(
-                    df.l1Type(), df.l1Cycles(),
-                    df.l2Type(), df.l2Cycles(),
-                    df.c1Meters(), df.c2Meters(),
-                    df.f1Hz(), df.f2Hz(),
-                    hasLli);
+            double f1 = RinexObservationData.SatelliteObsSample.frequencyHz(sys, df.l1Type(), sample.glonassK());
+            double f2 = RinexObservationData.SatelliteObsSample.frequencyHz(sys, df.l2Type(), sample.glonassK());
+            if (f1 > 0.0 && f2 > 0.0 && Math.abs(f1 - f2) >= 1.0e6) {
+                double c1Freq = RinexObservationData.SatelliteObsSample.frequencyHz(sys, df.c1Type(), sample.glonassK());
+                double c2Freq = RinexObservationData.SatelliteObsSample.frequencyHz(sys, df.c2Type(), sample.glonassK());
+                boolean codeBandsMatch = Math.abs(c1Freq - f1) < 1.0e6 && Math.abs(c2Freq - f2) < 1.0e6;
+                boolean hasLli = ((sample.lliFlags(df.l1Type()) & 1) != 0)
+                        || ((sample.lliFlags(df.l2Type()) & 1) != 0);
+                return new DualPhaseSample(
+                        df.l1Type(), df.l1Cycles(),
+                        df.l2Type(), df.l2Cycles(),
+                        codeBandsMatch ? df.c1Meters() : Double.NaN,
+                        codeBandsMatch ? df.c2Meters() : Double.NaN,
+                        f1, f2,
+                        hasLli);
+            }
         }
 
         // Fallback when code observations (C1 or C2) are absent, but dual-frequency carrier phases exist
-        GnssConstellation sys = sample.constellation();
         ObservationType l1Type = null;
         double f1 = Double.NaN;
         ObservationType l2Type = null;

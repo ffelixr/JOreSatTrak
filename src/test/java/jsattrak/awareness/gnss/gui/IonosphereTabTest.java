@@ -29,9 +29,14 @@ import jsattrak.awareness.gnss.GnssConstellation;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.geometry.GnssObserverPosition;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.ionosphere.IonosphereBand;
 import jsattrak.awareness.gnss.ionosphere.IonosphereDatasetChoice;
 import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
 import jsattrak.awareness.gnss.ionosphere.IonosphereObserverPreset;
+import jsattrak.awareness.gnss.ionosphere.IonosphereProvenance;
+import jsattrak.awareness.gnss.ionosphere.SpaceWeatherPoint;
+import jsattrak.awareness.gnss.ionosphere.SpaceWeatherSnapshot;
+import jsattrak.awareness.gnss.ionosphere.analysis.ObserverTimeSeriesPoint;
 import jsattrak.awareness.gnss.ionosphere.analysis.RotiSeverity;
 import jsattrak.awareness.gnss.ionosphere.analysis.SatelliteRotiSummary;
 import jsattrak.awareness.gnss.ionosphere.analysis.StationRotiAnalysis;
@@ -350,5 +355,124 @@ class IonosphereTabTest {
             }
         }
         assertTrue(differs, "Expected non-empty paint output for " + comp.getClass().getSimpleName());
+    }
+
+    @Test
+    void timeSeriesPanelHandlesOneEpochDatasetWithoutOverflowOrKpBarFlood() throws Exception {
+        long t0 = T0.toEpochMilli();
+        ObserverTimeSeriesPoint onePt = new ObserverTimeSeriesPoint(t0, 22.0, 2.0, 1.0, 3.6, 8.2);
+        SpaceWeatherSnapshot sw = new SpaceWeatherSnapshot(
+                t0, 8.0, 4, -120.0, 180.0,
+                List.of(new SpaceWeatherPoint(t0, 8.0)),
+                List.of(),
+                SpaceWeatherSnapshot.DisturbanceLevel.SEVERE_STORM,
+                "NOAA SWPC Kp 8.0", "NOAA SWPC Kp", "SWPC Dst", "SWPC F10.7");
+
+        SwingUtilities.invokeAndWait(() -> {
+            IonosphereTimeSeriesPanel panel = new IonosphereTimeSeriesPanel();
+            panel.setSize(300, 240);
+            panel.doLayout();
+
+            // Render 1-epoch dataset with Kp bars OFF
+            panel.setShowKpBars(false);
+            panel.setData(List.of(onePt), sw, IonosphereBand.L1_E1, t0,
+                    TimeZone.getTimeZone("UTC"), IonosphereProvenance.offline());
+            BufferedImage withoutKp = new BufferedImage(300, 240, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D gNoKp = withoutKp.createGraphics();
+            panel.paint(gNoKp);
+            gNoKp.dispose();
+
+            // Render 1-epoch dataset with Kp bars ON (span == 1L)
+            panel.setShowKpBars(true);
+            panel.setData(List.of(onePt), sw, IonosphereBand.L1_E1, t0,
+                    TimeZone.getTimeZone("UTC"), IonosphereProvenance.offline());
+            BufferedImage withKp = new BufferedImage(300, 240, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D gKp = withKp.createGraphics();
+            panel.paint(gKp);
+            gKp.dispose();
+
+            // Count columns inside the plot area where Kp bar painted differences
+            int plotX = 46;
+            int plotW = 300 - 46 - 44; // 210
+            int maxAllowedHalfW = Math.max(4, plotW / 6); // 35
+            int kpPaintedColumns = 0;
+            for (int x = plotX; x < plotX + plotW; x++) {
+                boolean colDiffers = false;
+                for (int y = 40; y < 210; y++) {
+                    if (withKp.getRGB(x, y) != withoutKp.getRGB(x, y)) {
+                        colDiffers = true;
+                        break;
+                    }
+                }
+                if (colDiffers) {
+                    kpPaintedColumns++;
+                }
+            }
+            assertTrue(kpPaintedColumns > 0, "Expected Kp bar to paint for 1-epoch dataset");
+            assertTrue(kpPaintedColumns <= maxAllowedHalfW + 2,
+                    "Kp bar must be clamped and not flood the plot width; painted "
+                            + kpPaintedColumns + " of " + plotW + " columns");
+        });
+    }
+
+    @Test
+    void updateSimulationClockDoesNotDoubleRefreshWhenServiceListenerAlreadyFired(@TempDir Path tmpDir)
+            throws Exception {
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        store.save(settings);
+
+        GnssAwarenessService gnssSvc = GnssAwarenessService.createForTest(
+                tmpDir, List.of(), List.of(), java.util.Map.of(), java.util.Map.of(), List.of());
+        gnssSvc.syncSettingsSilently(settings);
+        GnssGeometryService geometrySvc = new GnssGeometryService(gnssSvc, store);
+        GnssStationService stationSvc = new GnssStationService(
+                gnssSvc, geometrySvc, store, tmpDir.resolve("stations-cache.json"),
+                null, List.<GnssObservationSource>of(), Clock.fixed(T0, ZoneOffset.UTC));
+
+        AtomicInteger refreshChoicesReads = new AtomicInteger(0);
+        IonosphereDiskCache cache = new IonosphereDiskCache(tmpDir.resolve("iono-cache"));
+        GnssIonosphereService ionoSvc = new GnssIonosphereService(
+                geometrySvc, stationSvc, store, null, cache, Clock.fixed(T0, ZoneOffset.UTC)) {
+            @Override
+            public List<IonosphereDatasetChoice> getAvailableDatasetChoices() {
+                refreshChoicesReads.incrementAndGet();
+                return super.getAvailableDatasetChoices();
+            }
+        };
+
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                IonosphereTab tab = new IonosphereTab(ionoSvc, geometrySvc, stationSvc, List::of);
+                try {
+                    tab.getDatasetCombo().setSelectedItem(IonosphereDatasetChoice.TRAINING_G4_STORM);
+                    tab.getSyncSimClockCheckBox().doClick();
+                    assertTrue(ionoSvc.isSyncSimClock());
+
+                    long baseSim = T0.toEpochMilli() + 60_000L;
+                    tab.updateSimulationClock(baseSim, false, TimeZone.getTimeZone("UTC"));
+
+                    // Advance >= 5s threshold: listener triggers 1 refreshFromService(), not 2
+                    refreshChoicesReads.set(0);
+                    tab.updateSimulationClock(baseSim + 30_000L, false, TimeZone.getTimeZone("UTC"));
+                    assertEquals(1, refreshChoicesReads.get(),
+                            "Expected exactly 1 refreshFromService() via listener, not duplicate refresh");
+
+                    // Advance < 1s threshold with unchanged timezone: 0 redundant refreshes
+                    refreshChoicesReads.set(0);
+                    tab.updateSimulationClock(baseSim + 30_500L, false, TimeZone.getTimeZone("UTC"));
+                    assertEquals(0, refreshChoicesReads.get(),
+                            "Expected 0 refreshes when simulation tick is below rebuild threshold");
+                } finally {
+                    tab.dispose();
+                }
+            });
+        } finally {
+            ionoSvc.shutdown();
+            stationSvc.shutdown();
+            geometrySvc.shutdown();
+            gnssSvc.shutdown();
+        }
     }
 }

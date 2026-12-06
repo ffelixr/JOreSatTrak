@@ -361,7 +361,17 @@ public class GnssIonosphereService implements AwarenessFeed {
         activate();
     }
 
+    public boolean isActivated() {
+        synchronized (lifecycleLock) {
+            return activated;
+        }
+    }
+
     public void activate() {
+        activate(true);
+    }
+
+    public void activate(boolean refreshIfUnsynced) {
         synchronized (lifecycleLock) {
             if (shutdown) {
                 return;
@@ -383,7 +393,7 @@ public class GnssIonosphereService implements AwarenessFeed {
                 periodicFuture = sched.scheduleAtFixedRate(
                         this::refreshNowAsync, PERIODIC_SYNC_MINUTES, PERIODIC_SYNC_MINUTES, TimeUnit.MINUTES);
             }
-            if (!hasSyncedInSession && !refreshing.get()) {
+            if (refreshIfUnsynced && !hasSyncedInSession && !refreshing.get()) {
                 shouldRefresh = true;
             }
         }
@@ -1396,7 +1406,9 @@ public class GnssIonosphereService implements AwarenessFeed {
             mapMode = sampledGrid != null ? sampledGrid.epochModeLabel() : "Exact";
             baseline = !activeDataset.getAnomalyBaselineLabel().isBlank()
                     ? activeDataset.getAnomalyBaselineLabel() : "None";
-            mapCached = isDatasetFromCacheLocked(activeDataset);
+            mapCached = (mapMetric == IonosphereMapMetric.IGS_ROTI_MAP)
+                    ? (polarRoti != null && polarRoti == livePolarRotiMap && livePolarRotiFromCache)
+                    : isDatasetFromCacheLocked(activeDataset);
         } else if (mapMetric == IonosphereMapMetric.IGS_ROTI_MAP && polarRoti != null) {
             mapSource = polarRoti.getSourceName();
             mapMode = "Exact";
@@ -1445,7 +1457,9 @@ public class GnssIonosphereService implements AwarenessFeed {
                 ? observerAnalysis.skySourceLabel()
                 : "None";
 
-        boolean anyCached = mapCached || (activeDataset == null && spaceWeather != null && liveSpaceWeatherFromCache);
+        boolean anyCached = mapCached
+                || (activeDataset == null && mapMetric != IonosphereMapMetric.IGS_ROTI_MAP
+                        && spaceWeather != null && liveSpaceWeatherFromCache);
         return new IonosphereProvenance(
                 mapSource, mapMode, baseline, swLabel, dcbLabel, stRotiLabel, polRotiLabel, skyLabel,
                 false, anyCached);

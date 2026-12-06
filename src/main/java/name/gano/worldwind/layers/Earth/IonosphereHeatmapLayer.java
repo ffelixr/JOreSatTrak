@@ -99,6 +99,10 @@ public class IonosphereHeatmapLayer extends RenderableLayer {
     }
 
     public void setIonosphereService(GnssIonosphereService service) {
+        setIonosphereServiceInternal(service, true);
+    }
+
+    private void setIonosphereServiceInternal(GnssIonosphereService service, boolean rebuildIfPrimed) {
         this.ionosphereService = service;
         long epoch;
         boolean shouldRebuild;
@@ -108,7 +112,7 @@ public class IonosphereHeatmapLayer extends RenderableLayer {
                 removeAllRenderables();
                 return;
             }
-            shouldRebuild = this.hasRebuildEpoch;
+            shouldRebuild = rebuildIfPrimed && this.hasRebuildEpoch;
             epoch = this.lastSimEpochMillis;
         }
         if (shouldRebuild) {
@@ -373,7 +377,7 @@ public class IonosphereHeatmapLayer extends RenderableLayer {
             case IGS_ROTI_MAP -> metric.getDisplayName() + " (" + metric.getUnit() + ")";
         };
 
-        String sourceLabel = (metric == IonosphereMapMetric.IGS_ROTI_MAP && rotiMap != null)
+        String sourceLabel = (metric == IonosphereMapMetric.IGS_ROTI_MAP)
                 ? prov.polarRotiSourceLabel()
                 : prov.mapSourceLabel();
         String modeLabel = (metric == IonosphereMapMetric.IGS_ROTI_MAP)
@@ -595,7 +599,7 @@ public class IonosphereHeatmapLayer extends RenderableLayer {
                 }
                 this.service = service;
                 if (layer != null) {
-                    layer.setIonosphereService(service);
+                    layer.setIonosphereServiceInternal(service, false);
                 }
                 if (service != null) {
                     this.listener = new WeakIonosphereListener(this, service);
@@ -687,7 +691,11 @@ public class IonosphereHeatmapLayer extends RenderableLayer {
                 if (this.service == null) {
                     return;
                 }
-                layer.rebuildRenderables(this.lastSimEpochMillis);
+                long epoch = this.service.getActiveEpochMillis() > 0
+                        ? this.service.getActiveEpochMillis()
+                        : this.lastSimEpochMillis;
+                this.lastSimEpochMillis = epoch;
+                layer.rebuildRenderables(epoch);
             }
             wwd.redraw();
         }

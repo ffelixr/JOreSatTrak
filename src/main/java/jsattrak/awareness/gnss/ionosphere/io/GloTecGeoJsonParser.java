@@ -52,6 +52,10 @@ public final class GloTecGeoJsonParser {
         } catch (JsonParseException e) {
             throw new IOException("Invalid GloTEC GeoJSON: " + e.getMessage(), e);
         }
+        return parseEpochObject(root);
+    }
+
+    private static IonosphereGridEpoch parseEpochObject(JsonObject root) throws IOException {
 
         JsonArray features = root.has("features") && root.get("features").isJsonArray()
                 ? root.getAsJsonArray("features") : null;
@@ -181,7 +185,12 @@ public final class GloTecGeoJsonParser {
             if (frame == null || frame.isBlank()) {
                 continue;
             }
-            epochs.add(parseEpoch(frame));
+            String trimmed = frame.trim();
+            if (trimmed.startsWith("[")) {
+                unwrapArrayFrame(trimmed, epochs);
+            } else {
+                epochs.add(parseEpoch(trimmed));
+            }
         }
         if (epochs.isEmpty()) {
             throw new IOException("All provided GloTEC GeoJSON frames were blank");
@@ -200,6 +209,37 @@ public final class GloTecGeoJsonParser {
                 List.of(),
                 List.of(),
                 false);
+    }
+
+    private static void unwrapArrayFrame(String jsonArrayText, List<IonosphereGridEpoch> epochs)
+            throws IOException {
+        JsonArray arr;
+        try {
+            JsonElement parsed = JsonParser.parseString(jsonArrayText);
+            if (!parsed.isJsonArray()) {
+                return;
+            }
+            arr = parsed.getAsJsonArray();
+        } catch (JsonParseException e) {
+            throw new IOException("Invalid GloTEC JSON array: " + e.getMessage(), e);
+        }
+        for (JsonElement elem : arr) {
+            if (elem == null || !elem.isJsonObject()) {
+                continue;
+            }
+            JsonObject obj = elem.getAsJsonObject();
+            if (isFeatureCollectionObject(obj)) {
+                epochs.add(parseEpochObject(obj));
+            }
+        }
+    }
+
+    private static boolean isFeatureCollectionObject(JsonObject obj) {
+        if (obj.has("type") && obj.get("type").isJsonPrimitive()
+                && "FeatureCollection".equalsIgnoreCase(obj.get("type").getAsString())) {
+            return obj.has("features") && obj.get("features").isJsonArray();
+        }
+        return obj.has("features") && obj.get("features").isJsonArray();
     }
 
     private static double[] inferAxis(TreeSet<Long> sortedKeys, double defaultStep) {

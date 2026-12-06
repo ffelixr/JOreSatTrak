@@ -151,6 +151,7 @@ public class IonosphereTab extends JPanel {
     private boolean lastRealTimeMode = true;
     private TimeZone displayTz = TimeZone.getTimeZone("UTC");
     private boolean updatingControls;
+    private int refreshCount;
     private volatile boolean disposed;
 
     private record Layer3StationOption(GnssReferenceStation station) {
@@ -529,11 +530,13 @@ public class IonosphereTab extends JPanel {
     public void updateSimulationClock(long simEpochMillis, boolean realTimeMode, TimeZone displayTz) {
         this.lastSimEpochMillis = simEpochMillis;
         this.lastRealTimeMode = realTimeMode;
+        boolean tzChanged = displayTz != null && !Objects.equals(this.displayTz, displayTz);
         if (displayTz != null) {
             this.displayTz = displayTz;
         }
+        int countBefore = this.refreshCount;
         service.updateSimEpochMillis(simEpochMillis, realTimeMode);
-        if (service.isSyncSimClock()) {
+        if (tzChanged && this.refreshCount == countBefore) {
             refreshFromService();
         }
     }
@@ -935,6 +938,7 @@ public class IonosphereTab extends JPanel {
         if (disposed) {
             return;
         }
+        refreshCount++;
         updatingControls = true;
         try {
             List<IonosphereDatasetChoice> choices = service.getAvailableDatasetChoices();

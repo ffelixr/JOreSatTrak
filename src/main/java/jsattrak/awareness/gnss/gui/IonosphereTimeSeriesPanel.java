@@ -330,13 +330,19 @@ public class IonosphereTimeSeriesPanel extends JPanel {
                 // 1. Optional Kp 3-hour storm bars along bottom 40% of plot
                 if (showKpBars && spaceWeather != null && !spaceWeather.kpSeries().isEmpty()) {
                     List<SpaceWeatherPoint> kpPts = spaceWeather.kpSeries();
-                    int barHalfW = Math.max(2, (int) Math.round((3L * 3600_000L / (double) span) * plotW * 0.42));
+                    int maxHalfW = Math.max(4, plotW / 6);
+                    int barHalfW = (int) Math.max(2L,
+                            Math.min(maxHalfW, Math.round((3L * 3600_000L / (double) span) * plotW * 0.42)));
                     for (SpaceWeatherPoint pt : kpPts) {
                         if (pt.epochMillis() < tStart - 3L * 3600_000L || pt.epochMillis() > tEnd + 3L * 3600_000L
                                 || !Double.isFinite(pt.value())) {
                             continue;
                         }
-                        int cx = plotX + (int) Math.round(((pt.epochMillis() - tStart) / (double) span) * plotW);
+                        long cxLong = plotX + Math.round(((pt.epochMillis() - tStart) / (double) span) * plotW);
+                        if (cxLong + barHalfW < plotX || cxLong - barHalfW > plotX + plotW) {
+                            continue;
+                        }
+                        int cx = (int) cxLong;
                         double kpNorm = Math.max(0.0, Math.min(9.0, pt.value())) / 9.0;
                         int barH = Math.max(2, (int) Math.round(kpNorm * (plotH * 0.36)));
                         g2.setColor(colorForKp(pt.value()));
