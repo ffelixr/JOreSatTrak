@@ -3,6 +3,7 @@ package jsattrak.awareness.gnss.sbas.analysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
@@ -451,6 +452,87 @@ class SbasProtectionLevelCalculatorTest {
         assertTrue(allSystemsGrid.isProfileSatisfiedAt(SbasAlertLimitProfile.LPV_200, 40.42, -3.70));
         assertTrue(allSystemsGrid.isProfileSatisfiedAt(SbasAlertLimitProfile.LPV_200, 39.10, -94.58));
         assertFalse(allSystemsGrid.isAvailableAt(-80.0, 0.0));
+    }
+
+    @Test
+    void doesNotBridgeAcrossExplicitGivei15OrNanGridHolesAndGuardsNullPrnId() {
+        // Build 5°x5° European IGP grid [30..55] x [-15..10] with GIVEI=1 at lon=-5, GIVEI=4 elsewhere,
+        // distinct GIVEIs on (40,5)=5, (45,0)=6, (45,5)=7, and explicit hole (40,0) GIVEI=15.
+        List<SbasIgpPoint> gridWithGivei15Hole = new ArrayList<>();
+        int idx = 1;
+        for (double lat = 30.0; lat <= 55.0; lat += 5.0) {
+            for (double lon = -15.0; lon <= 10.0; lon += 5.0) {
+                int givei = 4;
+                if (lat == 40.0 && lon == 0.0) {
+                    givei = 15;
+                } else if (lon == -5.0) {
+                    givei = 1;
+                } else if (lat == 40.0 && lon == 5.0) {
+                    givei = 5;
+                } else if (lat == 45.0 && lon == 0.0) {
+                    givei = 6;
+                } else if (lat == 45.0 && lon == 5.0) {
+                    givei = 7;
+                }
+                gridWithGivei15Hole.add(new SbasIgpPoint(4, idx++, lat, lon, 2.0, givei, EPOCH_MILLIS));
+            }
+        }
+
+        // (41.0, 1.0) is in the unmonitored SW half adjacent to (40,0) GIVEI=15 -> MUST be Unmonitored (null)
+        assertNull(
+                SbasProtectionLevelCalculator.interpolateGiveVariance(41.0, 1.0, gridWithGivei15Hole),
+                "IPP at (41.0, 1.0) outside triangle (40,5)-(45,0)-(45,5) must not bridge across (40,0) GIVEI=15");
+
+        // (43.0, 3.0) is inside the 3-IGP triangle (40,5)-(45,0)-(45,5) with weights (0.4, 0.4, 0.2)
+        double[] tri43_3 = SbasProtectionLevelCalculator.interpolateGiveVariance(43.0, 3.0, gridWithGivei15Hole);
+        assertNotNull(tri43_3, "IPP at (43.0, 3.0) must resolve via 3-IGP triangle (40,5)-(45,0)-(45,5)");
+        double expectedTriVar = 0.4 * SbasProtectionLevelCalculator.giveVarianceMeters2(5)
+                + 0.4 * SbasProtectionLevelCalculator.giveVarianceMeters2(6)
+                + 0.2 * SbasProtectionLevelCalculator.giveVarianceMeters2(7);
+        assertEquals(expectedTriVar, tri43_3[0], 1e-9);
+
+        // Same hole encoded with finite GIVEI=4 but NaN vertical delay must behave identically
+        List<SbasIgpPoint> gridWithNanHole = new ArrayList<>();
+        for (SbasIgpPoint p : gridWithGivei15Hole) {
+            if (p.latDeg() == 40.0 && p.lonDeg() == 0.0) {
+                gridWithNanHole.add(new SbasIgpPoint(p.band(), p.igpIndex(), p.latDeg(), p.lonDeg(), Double.NaN, 4, EPOCH_MILLIS));
+            } else {
+                gridWithNanHole.add(p);
+            }
+        }
+        assertNull(SbasProtectionLevelCalculator.interpolateGiveVariance(41.0, 1.0, gridWithNanHole));
+        double[] triNanHole = SbasProtectionLevelCalculator.interpolateGiveVariance(43.0, 3.0, gridWithNanHole);
+        assertNotNull(triNanHole);
+        assertEquals(expectedTriVar, triNanHole[0], 1e-9);
+
+        // High-latitude DO-229 Band 4 transition [55..65] x [-10..0] where (55,-5) exists on 55° edge only
+        List<SbasIgpPoint> highLatBand4 = List.of(
+                new SbasIgpPoint(4, 1, 55.0, -10.0, 2.0, 5, EPOCH_MILLIS),
+                new SbasIgpPoint(4, 2, 55.0, -5.0, 2.0, 5, EPOCH_MILLIS),
+                new SbasIgpPoint(4, 3, 55.0, 0.0, 2.0, 5, EPOCH_MILLIS),
+                new SbasIgpPoint(4, 4, 65.0, -10.0, 2.0, 5, EPOCH_MILLIS),
+                new SbasIgpPoint(4, 5, 65.0, 0.0, 2.0, 5, EPOCH_MILLIS));
+        double[] highLatInterp = SbasProtectionLevelCalculator.interpolateGiveVariance(57.0, -3.0, highLatBand4);
+        assertNotNull(highLatInterp, "DO-229 55°..65° transition 10°x10° cell must interpolate cleanly");
+        assertEquals(SbasProtectionLevelCalculator.giveVarianceMeters2(5), highLatInterp[0], 1e-9);
+
+        // Null prnId in SatelliteSkyPoint must not throw NPE on Map.copyOf lookup in EMS_DECODED mode
+        SbasCatalogSeed seed = SbasCatalogSeed.loadDefault();
+        List<SatelliteSkyPoint> skyWithNullPrn = new ArrayList<>(symmetricEightGpsSky());
+        skyWithNullPrn.add(new SatelliteSkyPoint(
+                null, GnssConstellation.GPS, GnssDisplayStatus.OPERATIONAL,
+                60.0, 45.0, true, true, GnssOrbitSource.BRDC));
+        SbasCorrectionSnapshot emsSnap = new SbasCorrectionSnapshot(
+                123, SbasSystem.EGNOS, EPOCH_MILLIS, false, 1, 1,
+                buildFastMap(8, 4, -1), Map.of(), buildEuropeIgpGrid(6, true),
+                Map.of(1, 1), 1, 0, "Null PRN Test");
+        SbasProtectionLevelSolution solWithNullPrn = SbasProtectionLevelCalculator.computePointSolution(
+                EPOCH_MILLIS, MADRID, SbasSystem.EGNOS, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.EMS_DECODED, emsSnap, skyWithNullPrn, seed,
+                DisturbanceLevel.QUIET, 5.0, false);
+        assertTrue(solWithNullPrn.available());
+        assertEquals(8, solWithNullPrn.validSvCount());
+        assertEquals(9, solWithNullPrn.totalSvCount());
     }
 
     private static List<SatelliteSkyPoint> symmetricEightGpsSky() {

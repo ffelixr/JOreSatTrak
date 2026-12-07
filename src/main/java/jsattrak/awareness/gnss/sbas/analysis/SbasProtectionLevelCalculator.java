@@ -46,12 +46,12 @@ public final class SbasProtectionLevelCalculator {
 
     private static final double COORD_MATCH_EPS_DEG = 1e-3;
     private static final double BARY_EPS = 1e-6;
-    private static final double MAX_CELL_SPAN_LAT_DEG = 20.5;
-    private static final double MAX_CELL_SPAN_LON_LOW_MID_DEG = 20.5;
+    private static final double MID_LAT_BOUNDARY_DEG = 55.0;
+    private static final double MAX_CELL_SPAN_LAT_MID_DEG = 10.5;
+    private static final double MAX_CELL_SPAN_LON_MID_DEG = 10.5;
+    private static final double MAX_CELL_SPAN_LAT_HIGH_DEG = 15.5;
+    private static final double MAX_CELL_SPAN_LON_HIGH_DEG = 20.5;
     private static final double MAX_CELL_SPAN_LON_POLAR_DEG = 35.5;
-    private static final double MAX_TRIANGLE_SPAN_LAT_DEG = 15.5;
-    private static final double MAX_TRIANGLE_SPAN_LON_LOW_MID_DEG = 15.5;
-    private static final double MAX_TRIANGLE_SPAN_LON_POLAR_DEG = 35.5;
     private static final int MAX_LOCAL_IGPS_FOR_TRIANGLE = 24;
 
     /** RTCA DO-229 Table A-25: UDREI 0..13 -> sigma_UDRE (meters). */
@@ -195,8 +195,8 @@ public final class SbasProtectionLevelCalculator {
                 || igpPoints == null || igpPoints.isEmpty()) {
             return null;
         }
-        List<SbasIgpPoint> monitored = filterValidMonitoredIgps(igpPoints);
-        return interpolateGiveVarianceFromMonitored(ippLatDeg, ippLonDeg, monitored);
+        List<SbasIgpPoint> finiteCoords = filterFiniteCoordinateIgps(igpPoints);
+        return interpolateGiveVarianceFromGrid(ippLatDeg, ippLonDeg, finiteCoords);
     }
 
     /**
@@ -277,9 +277,9 @@ public final class SbasProtectionLevelCalculator {
                 ? skyPoints
                 : (allowIllustrativeSky ? ILLUSTRATIVE_GPS_SKY : List.of());
 
-        List<SbasIgpPoint> monitoredIgps = (effectiveMode == SbasIntegrityMode.NOMINAL_SDD)
+        List<SbasIgpPoint> gridIgps = (effectiveMode == SbasIntegrityMode.NOMINAL_SDD)
                 ? List.of()
-                : filterValidMonitoredIgps(corrections.igpPoints());
+                : filterFiniteCoordinateIgps(corrections.igpPoints());
 
         int nominalUdrei = effectiveSystem.nominalUdrei();
         int nominalGivei = Math.min(14, effectiveSystem.nominalGivei() + stormInflation);
@@ -326,7 +326,9 @@ public final class SbasProtectionLevelCalculator {
             if (effectiveMode == SbasIntegrityMode.NOMINAL_SDD) {
                 udrei = nominalUdrei;
             } else {
-                SbasFastCorrection fc = corrections.fastCorrections().get(sp.prnId());
+                String prnId = sp.prnId();
+                SbasFastCorrection fc = (prnId != null && !prnId.isBlank())
+                        ? corrections.fastCorrections().get(prnId) : null;
                 if (fc == null) {
                     entries.add(excludedEntry(sp, ipp[0], ipp[1], -1, -1,
                             Double.NaN, Double.NaN, sigmaAir, sigmaTropo, "No SBAS fast correction"));
@@ -355,7 +357,7 @@ public final class SbasProtectionLevelCalculator {
                 givei = nominalGivei;
                 sigmaUive2 = giveVarianceMeters2(givei);
             } else {
-                double[] giveResult = interpolateGiveVarianceFromMonitored(ipp[0], ipp[1], monitoredIgps);
+                double[] giveResult = interpolateGiveVarianceFromGrid(ipp[0], ipp[1], gridIgps);
                 if (giveResult == null) {
                     entries.add(excludedEntry(sp, ipp[0], ipp[1], udrei, -1,
                             sigmaFlt, Double.NaN, sigmaAir, sigmaTropo, "Unmonitored IPP (< 3 IGPs)"));
@@ -603,7 +605,9 @@ public final class SbasProtectionLevelCalculator {
                 }
                 int udrei = -1;
                 if (effectiveMode != SbasIntegrityMode.NOMINAL_SDD) {
-                    SbasFastCorrection fc = corrections.fastCorrections().get(sat.prnId());
+                    String prnId = sat.prnId();
+                    SbasFastCorrection fc = (prnId != null && !prnId.isBlank())
+                            ? corrections.fastCorrections().get(prnId) : null;
                     if (fc == null || !fc.isEligible()) {
                         continue;
                     }
@@ -630,7 +634,9 @@ public final class SbasProtectionLevelCalculator {
                 }
                 int udrei = -1;
                 if (effectiveMode != SbasIntegrityMode.NOMINAL_SDD) {
-                    SbasFastCorrection fc = corrections.fastCorrections().get(sp.prnId());
+                    String prnId = sp.prnId();
+                    SbasFastCorrection fc = (prnId != null && !prnId.isBlank())
+                            ? corrections.fastCorrections().get(prnId) : null;
                     if (fc == null || !fc.isEligible()) {
                         continue;
                     }
@@ -649,9 +655,9 @@ public final class SbasProtectionLevelCalculator {
                     stormCoupled, latRows, lonCols, hplArr, vplArr, lpvHplArr, lpvVplArr, availArr);
         }
 
-        List<SbasIgpPoint> monitoredIgps = (effectiveMode == SbasIntegrityMode.NOMINAL_SDD)
+        List<SbasIgpPoint> gridIgps = (effectiveMode == SbasIntegrityMode.NOMINAL_SDD)
                 ? List.of()
-                : filterValidMonitoredIgps(corrections.igpPoints());
+                : filterFiniteCoordinateIgps(corrections.igpPoints());
 
         int bufCap = Math.max(satCount, illCount);
         double[] uE = new double[bufCap];
@@ -711,7 +717,7 @@ public final class SbasProtectionLevelCalculator {
                         double azDeg = illAz[i];
                         double svVar = computeGridSvVariance(
                                 latDeg, lonDeg, azDeg, elDeg, effectiveMode,
-                                nominalFltVar, nominalGiveVar, illUdrei[i], monitoredIgps);
+                                nominalFltVar, nominalGiveVar, illUdrei[i], gridIgps);
                         if (!Double.isFinite(svVar)) {
                             continue;
                         }
@@ -752,7 +758,7 @@ public final class SbasProtectionLevelCalculator {
 
                         double svVar = computeGridSvVariance(
                                 latDeg, lonDeg, azDeg, elDeg, effectiveMode,
-                                nominalFltVar, nominalGiveVar, satUdrei[i], monitoredIgps);
+                                nominalFltVar, nominalGiveVar, satUdrei[i], gridIgps);
                         if (!Double.isFinite(svVar)) {
                             continue;
                         }
@@ -795,7 +801,7 @@ public final class SbasProtectionLevelCalculator {
             double nominalFltVar,
             double nominalGiveVar,
             int svUdrei,
-            List<SbasIgpPoint> monitoredIgps) {
+            List<SbasIgpPoint> gridIgps) {
         double fltVar;
         double giveVar;
         if (mode == SbasIntegrityMode.NOMINAL_SDD) {
@@ -808,7 +814,7 @@ public final class SbasProtectionLevelCalculator {
             }
             fltVar = fltSigma * fltSigma;
             double[] ipp = computeIppLatLon(latDeg, lonDeg, azDeg, elDeg);
-            double[] giveRes = interpolateGiveVarianceFromMonitored(ipp[0], ipp[1], monitoredIgps);
+            double[] giveRes = interpolateGiveVarianceFromGrid(ipp[0], ipp[1], gridIgps);
             if (giveRes == null) {
                 return Double.NaN;
             }
@@ -963,35 +969,52 @@ public final class SbasProtectionLevelCalculator {
         return new double[]{dMajor, dU};
     }
 
-    private static List<SbasIgpPoint> filterValidMonitoredIgps(List<SbasIgpPoint> raw) {
+    private static List<SbasIgpPoint> filterFiniteCoordinateIgps(List<SbasIgpPoint> raw) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }
         List<SbasIgpPoint> valid = new ArrayList<>(raw.size());
         for (SbasIgpPoint p : raw) {
-            if (p != null
-                    && p.isMonitored()
-                    && Double.isFinite(p.latDeg())
-                    && Double.isFinite(p.lonDeg())
-                    && Double.isFinite(p.verticalDelayMeters())
-                    && Double.isFinite(giveVarianceMeters2(p.givei()))) {
+            if (p != null && Double.isFinite(p.latDeg()) && Double.isFinite(p.lonDeg())) {
                 valid.add(p);
             }
         }
         return valid;
     }
 
-    private record LocalIgp(double latDeg, double relLonDeg, double giveVar, int givei, double distSq) {
+    private record LocalIgp(
+            double latDeg,
+            double relLonDeg,
+            double giveVar,
+            int givei,
+            boolean monitored,
+            double distSq) {
     }
 
-    private static double[] interpolateGiveVarianceFromMonitored(
-            double ippLatDeg, double ippLonDeg, List<SbasIgpPoint> monitored) {
-        if (monitored.size() < 3) {
+    private record GridCellCandidate(
+            double latLo,
+            double latHi,
+            double lonW,
+            double lonE,
+            double area,
+            double distSum,
+            LocalIgp sw,
+            LocalIgp se,
+            LocalIgp nw,
+            LocalIgp ne,
+            int presentCorners,
+            int monitoredCorners) {
+    }
+
+    private static double[] interpolateGiveVarianceFromGrid(
+            double ippLatDeg, double ippLonDeg, List<SbasIgpPoint> gridIgps) {
+        if (gridIgps.size() < 3) {
             return null;
         }
         double maxLonSearch = Math.abs(ippLatDeg) >= 75.0 ? MAX_CELL_SPAN_LON_POLAR_DEG : 40.0;
         List<LocalIgp> local = new ArrayList<>();
-        for (SbasIgpPoint p : monitored) {
+        int monitoredCount = 0;
+        for (SbasIgpPoint p : gridIgps) {
             double dLat = p.latDeg() - ippLatDeg;
             if (Math.abs(dLat) > 35.0) {
                 continue;
@@ -1000,8 +1023,12 @@ public final class SbasProtectionLevelCalculator {
             if (Math.abs(relLon) > maxLonSearch) {
                 continue;
             }
-            double giveVar = giveVarianceMeters2(p.givei());
-            LocalIgp candidate = new LocalIgp(p.latDeg(), relLon, giveVar, p.givei(), dLat * dLat + relLon * relLon);
+            boolean monitored = p.isMonitored()
+                    && Double.isFinite(p.verticalDelayMeters())
+                    && Double.isFinite(giveVarianceMeters2(p.givei()));
+            double giveVar = monitored ? giveVarianceMeters2(p.givei()) : Double.NaN;
+            LocalIgp candidate = new LocalIgp(
+                    p.latDeg(), relLon, giveVar, p.givei(), monitored, dLat * dLat + relLon * relLon);
             int dupIdx = -1;
             for (int i = 0; i < local.size(); i++) {
                 LocalIgp existing = local.get(i);
@@ -1013,37 +1040,64 @@ public final class SbasProtectionLevelCalculator {
             }
             if (dupIdx < 0) {
                 local.add(candidate);
-            } else if (candidate.giveVar > local.get(dupIdx).giveVar) {
-                local.set(dupIdx, candidate);
+                if (monitored) {
+                    monitoredCount++;
+                }
+            } else {
+                LocalIgp existing = local.get(dupIdx);
+                boolean mergedMonitored = existing.monitored && candidate.monitored;
+                double mergedVar = mergedMonitored ? Math.max(existing.giveVar, candidate.giveVar) : Double.NaN;
+                int mergedGivei = mergedMonitored ? Math.max(existing.givei, candidate.givei) : 15;
+                if (existing.monitored && !mergedMonitored) {
+                    monitoredCount--;
+                }
+                local.set(dupIdx, new LocalIgp(
+                        existing.latDeg, existing.relLonDeg, mergedVar, mergedGivei,
+                        mergedMonitored, existing.distSq));
             }
         }
-        if (local.size() < 3) {
+        if (monitoredCount < 3) {
             return null;
         }
 
-        // Stage 1: Exact 4-IGP bilinear grid rectangle search (minimal enclosing cell area)
-        double[] bilinear = tryBilinearFourIgp(ippLatDeg, local);
-        if (bilinear != null) {
-            return bilinear;
+        List<GridCellCandidate> validCells = collectValidGridCells(ippLatDeg, local);
+        if (!validCells.isEmpty()) {
+            // Above |55°|, DO-229 transition/polar bands (e.g. 55..65° or 75..85°) can have
+            // odd sub-columns on the low-lat edge only; prefer a valid non-bridging 4-IGP cell first.
+            if (Math.abs(ippLatDeg) > MID_LAT_BOUNDARY_DEG) {
+                double[] highLatBilinear = bestBilinearFromCells(ippLatDeg, validCells);
+                if (highLatBilinear != null) {
+                    return highLatBilinear;
+                }
+            }
+
+            // Evaluate only the tightest enclosing non-bridging cell tier (minimum cell area).
+            // Try 4-IGP bilinear then 3-IGP triangle within that tight tier, and never widen past it.
+            validCells.sort(Comparator.comparingDouble(GridCellCandidate::area)
+                    .thenComparingDouble(GridCellCandidate::distSum));
+            double minArea = validCells.get(0).area;
+            List<GridCellCandidate> tightTier = new ArrayList<>();
+            for (GridCellCandidate cell : validCells) {
+                if (cell.area <= minArea + 1e-4) {
+                    tightTier.add(cell);
+                } else {
+                    break;
+                }
+            }
+            double[] bilinear = bestBilinearFromCells(ippLatDeg, tightTier);
+            if (bilinear != null) {
+                return bilinear;
+            }
+            return bestTriangleFromCells(ippLatDeg, tightTier);
         }
 
-        // Stage 2: RTCA DO-229 3-IGP triangle fallback (minimal enclosing triangle area)
-        return tryTriangleThreeIgp(ippLatDeg, local);
+        return tryNonRectangularTriangle(ippLatDeg, local);
     }
 
-    private static double[] tryBilinearFourIgp(double ippLatDeg, List<LocalIgp> local) {
-        if (local.size() < 4) {
-            return null;
-        }
-        double maxLonSpan = Math.abs(ippLatDeg) >= 75.0 ? MAX_CELL_SPAN_LON_POLAR_DEG : MAX_CELL_SPAN_LON_LOW_MID_DEG;
-
-        // Collect distinct latitudes and relLons
+    private static List<GridCellCandidate> collectValidGridCells(double ippLatDeg, List<LocalIgp> local) {
         List<Double> lats = distinctSorted(local, true);
         List<Double> lons = distinctSorted(local, false);
-
-        double bestArea = Double.POSITIVE_INFINITY;
-        double bestDistSum = Double.POSITIVE_INFINITY;
-        double bestVar = Double.NaN;
+        List<GridCellCandidate> out = new ArrayList<>();
 
         for (int i = 0; i < lats.size(); i++) {
             double latLo = lats.get(i);
@@ -1056,12 +1110,14 @@ public final class SbasProtectionLevelCalculator {
                 if (dLat < COORD_MATCH_EPS_DEG) {
                     continue;
                 }
-                if (dLat > MAX_CELL_SPAN_LAT_DEG) {
+                double maxLatSpan = maxLatSpanForCell(latLo, latHi);
+                if (dLat > maxLatSpan) {
                     break;
                 }
                 if (latHi < ippLatDeg - COORD_MATCH_EPS_DEG) {
                     continue;
                 }
+                double maxLonSpan = maxLonSpanForCell(latLo, latHi);
 
                 for (int a = 0; a < lons.size(); a++) {
                     double lonW = lons.get(a);
@@ -1085,108 +1141,291 @@ public final class SbasProtectionLevelCalculator {
                         LocalIgp se = findCorner(local, latLo, lonE);
                         LocalIgp nw = findCorner(local, latHi, lonW);
                         LocalIgp ne = findCorner(local, latHi, lonE);
-                        if (sw == null || se == null || nw == null || ne == null) {
+
+                        int present = (sw != null ? 1 : 0) + (se != null ? 1 : 0)
+                                + (nw != null ? 1 : 0) + (ne != null ? 1 : 0);
+                        if (present < 3) {
+                            continue;
+                        }
+                        if (cellBridgesGridOrHole(latLo, latHi, lonW, lonE, local)) {
                             continue;
                         }
 
-                        double area = dLat * dLon;
-                        double distSum = sw.distSq + se.distSq + nw.distSq + ne.distSq;
-                        if (area < bestArea - 1e-6 || (Math.abs(area - bestArea) <= 1e-6 && distSum < bestDistSum)) {
-                            double x = clamp01((0.0 - lonW) / dLon);
-                            double y = clamp01((ippLatDeg - latLo) / dLat);
-                            double var = (1.0 - x) * (1.0 - y) * sw.giveVar
-                                    + x * (1.0 - y) * se.giveVar
-                                    + (1.0 - x) * y * nw.giveVar
-                                    + x * y * ne.giveVar;
-                            bestArea = area;
-                            bestDistSum = distSum;
-                            bestVar = var;
-                        }
+                        int monitored = (isMonitoredCorner(sw) ? 1 : 0)
+                                + (isMonitoredCorner(se) ? 1 : 0)
+                                + (isMonitoredCorner(nw) ? 1 : 0)
+                                + (isMonitoredCorner(ne) ? 1 : 0);
+                        double distSum = cornerDist(sw) + cornerDist(se) + cornerDist(nw) + cornerDist(ne);
+                        out.add(new GridCellCandidate(
+                                latLo, latHi, lonW, lonE, dLat * dLon, distSum,
+                                sw, se, nw, ne, present, monitored));
                     }
                 }
             }
         }
-
-        if (!Double.isFinite(bestVar)) {
-            return null;
-        }
-        return new double[]{bestVar, ceilGiveiForVariance(bestVar)};
+        return out;
     }
 
-    private static double[] tryTriangleThreeIgp(double ippLatDeg, List<LocalIgp> local) {
-        local.sort(Comparator.comparingDouble(LocalIgp::distSq));
-        int count = Math.min(local.size(), MAX_LOCAL_IGPS_FOR_TRIANGLE);
-        double maxLonSpan = Math.abs(ippLatDeg) >= 75.0
-                ? MAX_TRIANGLE_SPAN_LON_POLAR_DEG : MAX_TRIANGLE_SPAN_LON_LOW_MID_DEG;
+    private static boolean cellBridgesGridOrHole(
+            double latLo, double latHi, double lonW, double lonE, List<LocalIgp> local) {
+        boolean uniformMidLatBand = isUniformMidLatCell(latLo, latHi);
+        boolean hasInterLatLeft = false;
+        boolean hasInterLatRight = false;
+        boolean hasInterLonBottom = false;
+        boolean hasInterLonTop = false;
+
+        for (LocalIgp p : local) {
+            if (p.latDeg < latLo - COORD_MATCH_EPS_DEG || p.latDeg > latHi + COORD_MATCH_EPS_DEG
+                    || p.relLonDeg < lonW - COORD_MATCH_EPS_DEG || p.relLonDeg > lonE + COORD_MATCH_EPS_DEG) {
+                continue;
+            }
+            boolean onLatLo = Math.abs(p.latDeg - latLo) <= COORD_MATCH_EPS_DEG;
+            boolean onLatHi = Math.abs(p.latDeg - latHi) <= COORD_MATCH_EPS_DEG;
+            boolean onLonW = Math.abs(p.relLonDeg - lonW) <= COORD_MATCH_EPS_DEG;
+            boolean onLonE = Math.abs(p.relLonDeg - lonE) <= COORD_MATCH_EPS_DEG;
+            if ((onLatLo || onLatHi) && (onLonW || onLonE)) {
+                continue;
+            }
+            // Strictly interior point (monitored or unmonitored) or unmonitored non-corner edge point
+            if ((!onLatLo && !onLatHi && !onLonW && !onLonE) || !p.monitored) {
+                return true;
+            }
+            // In |lat| <= 55° uniform 5°×5° lattice, never skip an intermediate grid row or column
+            if (uniformMidLatBand) {
+                return true;
+            }
+            if (!onLatLo && !onLatHi) {
+                if (onLonW) {
+                    hasInterLatLeft = true;
+                }
+                if (onLonE) {
+                    hasInterLatRight = true;
+                }
+            }
+            if (!onLonW && !onLonE) {
+                if (onLatLo) {
+                    hasInterLonBottom = true;
+                }
+                if (onLatHi) {
+                    hasInterLonTop = true;
+                }
+            }
+        }
+        return (hasInterLatLeft && hasInterLatRight) || (hasInterLonBottom && hasInterLonTop);
+    }
+
+    private static double[] bestBilinearFromCells(double ippLatDeg, List<GridCellCandidate> cells) {
+        double bestArea = Double.POSITIVE_INFINITY;
+        double bestDistSum = Double.POSITIVE_INFINITY;
+        double bestVar = Double.NaN;
+
+        for (GridCellCandidate cell : cells) {
+            if (cell.monitoredCorners < 4) {
+                continue;
+            }
+            if (cell.area < bestArea - 1e-6
+                    || (Math.abs(cell.area - bestArea) <= 1e-6 && cell.distSum < bestDistSum)) {
+                double dLon = cell.lonE - cell.lonW;
+                double dLat = cell.latHi - cell.latLo;
+                double x = clamp01((0.0 - cell.lonW) / dLon);
+                double y = clamp01((ippLatDeg - cell.latLo) / dLat);
+                double var = (1.0 - x) * (1.0 - y) * cell.sw.giveVar
+                        + x * (1.0 - y) * cell.se.giveVar
+                        + (1.0 - x) * y * cell.nw.giveVar
+                        + x * y * cell.ne.giveVar;
+                bestArea = cell.area;
+                bestDistSum = cell.distSum;
+                bestVar = var;
+            }
+        }
+        return Double.isFinite(bestVar) ? new double[]{bestVar, ceilGiveiForVariance(bestVar)} : null;
+    }
+
+    private static double[] bestTriangleFromCells(double ippLatDeg, List<GridCellCandidate> cells) {
+        double bestVar = Double.NaN;
+        double bestDistSum = Double.POSITIVE_INFINITY;
+
+        for (GridCellCandidate cell : cells) {
+            if (cell.monitoredCorners != 3) {
+                continue;
+            }
+            LocalIgp[] tri = new LocalIgp[3];
+            int idx = 0;
+            if (isMonitoredCorner(cell.sw)) {
+                tri[idx++] = cell.sw;
+            }
+            if (isMonitoredCorner(cell.se)) {
+                tri[idx++] = cell.se;
+            }
+            if (isMonitoredCorner(cell.nw)) {
+                tri[idx++] = cell.nw;
+            }
+            if (isMonitoredCorner(cell.ne)) {
+                tri[idx++] = cell.ne;
+            }
+            if (idx != 3) {
+                continue;
+            }
+            double var = interpolateInTriangle(ippLatDeg, tri[0], tri[1], tri[2]);
+            if (Double.isFinite(var) && cell.distSum < bestDistSum) {
+                bestDistSum = cell.distSum;
+                bestVar = var;
+            }
+        }
+        return Double.isFinite(bestVar) ? new double[]{bestVar, ceilGiveiForVariance(bestVar)} : null;
+    }
+
+    private static double[] tryNonRectangularTriangle(double ippLatDeg, List<LocalIgp> local) {
+        List<LocalIgp> monitored = new ArrayList<>();
+        for (LocalIgp p : local) {
+            if (p.monitored) {
+                monitored.add(p);
+            }
+        }
+        if (monitored.size() < 3) {
+            return null;
+        }
+        monitored.sort(Comparator.comparingDouble(LocalIgp::distSq));
+        int count = Math.min(monitored.size(), MAX_LOCAL_IGPS_FOR_TRIANGLE);
 
         double bestArea = Double.POSITIVE_INFINITY;
         double bestDistSum = Double.POSITIVE_INFINITY;
         double bestVar = Double.NaN;
 
         for (int i = 0; i < count; i++) {
-            LocalIgp a = local.get(i);
+            LocalIgp a = monitored.get(i);
             for (int j = i + 1; j < count; j++) {
-                LocalIgp b = local.get(j);
+                LocalIgp b = monitored.get(j);
                 for (int k = j + 1; k < count; k++) {
-                    LocalIgp c = local.get(k);
+                    LocalIgp c = monitored.get(k);
 
                     double minLat = Math.min(a.latDeg, Math.min(b.latDeg, c.latDeg));
                     double maxLat = Math.max(a.latDeg, Math.max(b.latDeg, c.latDeg));
-                    if (maxLat - minLat > MAX_TRIANGLE_SPAN_LAT_DEG
-                            || ippLatDeg < minLat - COORD_MATCH_EPS_DEG
-                            || ippLatDeg > maxLat + COORD_MATCH_EPS_DEG) {
+                    if (ippLatDeg < minLat - COORD_MATCH_EPS_DEG || ippLatDeg > maxLat + COORD_MATCH_EPS_DEG) {
                         continue;
                     }
+                    double maxLatSpan = maxLatSpanForCell(minLat, maxLat);
+                    if (maxLat - minLat > maxLatSpan) {
+                        continue;
+                    }
+
                     double minLon = Math.min(a.relLonDeg, Math.min(b.relLonDeg, c.relLonDeg));
                     double maxLon = Math.max(a.relLonDeg, Math.max(b.relLonDeg, c.relLonDeg));
-                    if (maxLon - minLon > maxLonSpan
-                            || 0.0 < minLon - COORD_MATCH_EPS_DEG
-                            || 0.0 > maxLon + COORD_MATCH_EPS_DEG) {
+                    if (0.0 < minLon - COORD_MATCH_EPS_DEG || 0.0 > maxLon + COORD_MATCH_EPS_DEG) {
+                        continue;
+                    }
+                    double maxLonSpan = maxLonSpanForCell(minLat, maxLat);
+                    if (maxLon - minLon > maxLonSpan) {
+                        continue;
+                    }
+                    if (triangleBridgesHoleOrGrid(minLat, maxLat, minLon, maxLon, a, b, c, local)) {
                         continue;
                     }
 
-                    double det = (b.latDeg - c.latDeg) * (a.relLonDeg - c.relLonDeg)
-                            + (c.relLonDeg - b.relLonDeg) * (a.latDeg - c.latDeg);
-                    if (Math.abs(det) < 1e-6) {
+                    double var = interpolateInTriangle(ippLatDeg, a, b, c);
+                    if (!Double.isFinite(var)) {
                         continue;
                     }
-
-                    double wA = ((b.latDeg - c.latDeg) * (0.0 - c.relLonDeg)
-                            + (c.relLonDeg - b.relLonDeg) * (ippLatDeg - c.latDeg)) / det;
-                    double wB = ((c.latDeg - a.latDeg) * (0.0 - c.relLonDeg)
-                            + (a.relLonDeg - c.relLonDeg) * (ippLatDeg - c.latDeg)) / det;
-                    double wC = 1.0 - wA - wB;
-
-                    if (wA < -BARY_EPS || wB < -BARY_EPS || wC < -BARY_EPS) {
-                        continue;
-                    }
-
-                    double cA = Math.max(0.0, wA);
-                    double cB = Math.max(0.0, wB);
-                    double cC = Math.max(0.0, wC);
-                    double sumW = cA + cB + cC;
-                    if (sumW <= 0.0) {
-                        continue;
-                    }
-                    cA /= sumW;
-                    cB /= sumW;
-                    cC /= sumW;
-
-                    double area = 0.5 * Math.abs(det);
+                    double area = 0.5 * Math.abs((b.latDeg - c.latDeg) * (a.relLonDeg - c.relLonDeg)
+                            + (c.relLonDeg - b.relLonDeg) * (a.latDeg - c.latDeg));
                     double distSum = a.distSq + b.distSq + c.distSq;
                     if (area < bestArea - 1e-6 || (Math.abs(area - bestArea) <= 1e-6 && distSum < bestDistSum)) {
                         bestArea = area;
                         bestDistSum = distSum;
-                        bestVar = cA * a.giveVar + cB * b.giveVar + cC * c.giveVar;
+                        bestVar = var;
                     }
                 }
             }
         }
 
-        if (!Double.isFinite(bestVar)) {
+        return Double.isFinite(bestVar) ? new double[]{bestVar, ceilGiveiForVariance(bestVar)} : null;
+    }
+
+    private static boolean triangleBridgesHoleOrGrid(
+            double minLat, double maxLat, double minLon, double maxLon,
+            LocalIgp a, LocalIgp b, LocalIgp c, List<LocalIgp> local) {
+        boolean uniformMidLat = isUniformMidLatCell(minLat, maxLat);
+        for (LocalIgp p : local) {
+            if (p == a || p == b || p == c) {
+                continue;
+            }
+            if (p.latDeg < minLat - COORD_MATCH_EPS_DEG || p.latDeg > maxLat + COORD_MATCH_EPS_DEG
+                    || p.relLonDeg < minLon - COORD_MATCH_EPS_DEG || p.relLonDeg > maxLon + COORD_MATCH_EPS_DEG) {
+                continue;
+            }
+            if (!p.monitored) {
+                // Unmonitored hole inside triangle bounding box (other than an unused 4th corner outside triangle)
+                if (barycentricWeights(p.latDeg, p.relLonDeg, a, b, c) != null) {
+                    return true;
+                }
+            } else if (uniformMidLat) {
+                boolean strictInterior = p.latDeg > minLat + COORD_MATCH_EPS_DEG
+                        && p.latDeg < maxLat - COORD_MATCH_EPS_DEG
+                        && p.relLonDeg > minLon + COORD_MATCH_EPS_DEG
+                        && p.relLonDeg < maxLon - COORD_MATCH_EPS_DEG;
+                if (strictInterior) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static double interpolateInTriangle(double ippLatDeg, LocalIgp a, LocalIgp b, LocalIgp c) {
+        double[] w = barycentricWeights(ippLatDeg, 0.0, a, b, c);
+        if (w == null) {
+            return Double.NaN;
+        }
+        return w[0] * a.giveVar + w[1] * b.giveVar + w[2] * c.giveVar;
+    }
+
+    private static double[] barycentricWeights(
+            double queryLat, double queryRelLon, LocalIgp a, LocalIgp b, LocalIgp c) {
+        double det = (b.latDeg - c.latDeg) * (a.relLonDeg - c.relLonDeg)
+                + (c.relLonDeg - b.relLonDeg) * (a.latDeg - c.latDeg);
+        if (Math.abs(det) < 1e-6) {
             return null;
         }
-        return new double[]{bestVar, ceilGiveiForVariance(bestVar)};
+        double wA = ((b.latDeg - c.latDeg) * (queryRelLon - c.relLonDeg)
+                + (c.relLonDeg - b.relLonDeg) * (queryLat - c.latDeg)) / det;
+        double wB = ((c.latDeg - a.latDeg) * (queryRelLon - c.relLonDeg)
+                + (a.relLonDeg - c.relLonDeg) * (queryLat - c.latDeg)) / det;
+        double wC = 1.0 - wA - wB;
+        if (wA < -BARY_EPS || wB < -BARY_EPS || wC < -BARY_EPS) {
+            return null;
+        }
+        double cA = Math.max(0.0, wA);
+        double cB = Math.max(0.0, wB);
+        double cC = Math.max(0.0, wC);
+        double sumW = cA + cB + cC;
+        if (sumW <= 0.0) {
+            return null;
+        }
+        return new double[]{cA / sumW, cB / sumW, cC / sumW};
+    }
+
+    private static boolean isUniformMidLatCell(double latLo, double latHi) {
+        return Math.abs(latLo) <= MID_LAT_BOUNDARY_DEG + COORD_MATCH_EPS_DEG
+                && Math.abs(latHi) <= MID_LAT_BOUNDARY_DEG + COORD_MATCH_EPS_DEG;
+    }
+
+    private static double maxLatSpanForCell(double latLo, double latHi) {
+        return isUniformMidLatCell(latLo, latHi) ? MAX_CELL_SPAN_LAT_MID_DEG : MAX_CELL_SPAN_LAT_HIGH_DEG;
+    }
+
+    private static double maxLonSpanForCell(double latLo, double latHi) {
+        if (Math.abs(latLo) >= 75.0 - COORD_MATCH_EPS_DEG || Math.abs(latHi) >= 75.0 - COORD_MATCH_EPS_DEG) {
+            return MAX_CELL_SPAN_LON_POLAR_DEG;
+        }
+        return isUniformMidLatCell(latLo, latHi) ? MAX_CELL_SPAN_LON_MID_DEG : MAX_CELL_SPAN_LON_HIGH_DEG;
+    }
+
+    private static boolean isMonitoredCorner(LocalIgp p) {
+        return p != null && p.monitored;
+    }
+
+    private static double cornerDist(LocalIgp p) {
+        return p != null ? p.distSq : 0.0;
     }
 
     private static List<Double> distinctSorted(List<LocalIgp> local, boolean byLat) {
