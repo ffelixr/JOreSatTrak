@@ -206,6 +206,13 @@ public class LiveDataSourcesDialog extends JDialog {
         private final boolean preservedIonosphereSyncSimClock;
         private final boolean preservedIonosphereShowIpps;
         private final double preservedIonosphereRotiElevMaskDeg;
+        private final String preservedSbasSelectedSystem;
+        private final String preservedSbasAlertLimitProfile;
+        private final String preservedSbasIntegrityMode;
+        private final boolean preservedSbasShowCoverageFootprints;
+        private final boolean preservedSbasShowRimsStations;
+        private final boolean preservedSbasShowIgpGrid;
+        private final double preservedSbasOverlayOpacity;
 
         private final JCheckBox autoFetchCheckBox;
         private final JCheckBox gnssFeedEnabledCheckBox;
@@ -317,6 +324,13 @@ public class LiveDataSourcesDialog extends JDialog {
             this.preservedIonosphereSyncSimClock = initial.isIonosphereSyncSimClock();
             this.preservedIonosphereShowIpps = initial.isIonosphereShowIpps();
             this.preservedIonosphereRotiElevMaskDeg = initial.getIonosphereRotiElevMaskDeg();
+            this.preservedSbasSelectedSystem = initial.getSbasSelectedSystem();
+            this.preservedSbasAlertLimitProfile = initial.getSbasAlertLimitProfile();
+            this.preservedSbasIntegrityMode = initial.getSbasIntegrityMode();
+            this.preservedSbasShowCoverageFootprints = initial.isSbasShowCoverageFootprints();
+            this.preservedSbasShowRimsStations = initial.isSbasShowRimsStations();
+            this.preservedSbasShowIgpGrid = initial.isSbasShowIgpGrid();
+            this.preservedSbasOverlayOpacity = initial.getSbasOverlayOpacity();
 
             // Top: global startup + GNSS feed preferences
             JPanel topPanel = new JPanel(new BorderLayout(12, 4));
@@ -402,7 +416,8 @@ public class LiveDataSourcesDialog extends JDialog {
             providerScopeLabel = new JLabel("Provider / Network Scope:");
             providerScopeCombo = new JComboBox<>(new String[] {
                     "", "GPS_STATUS", "GPS_NANU", "GALILEO_STATUS", "GALILEO_NAGU", "IGS", "EUREF", "NOAA_CORS",
-                    "NOAA", "CODE", "BKG", "CDDIS", "KP", "DST", "F107"
+                    "NOAA", "CODE", "BKG", "CDDIS", "KP", "DST", "F107",
+                    "CELESTRAK", "EGNOS", "EGNOS_NOTICES", "WAAS", "MSAS", "GAGAN", "SDCM", "EMS"
             });
             providerScopeCombo.setEditable(true);
 
@@ -578,6 +593,27 @@ public class LiveDataSourcesDialog extends JDialog {
             settings.setIonosphereRotiElevMaskDeg(liveBase != null
                     ? liveBase.getIonosphereRotiElevMaskDeg()
                     : preservedIonosphereRotiElevMaskDeg);
+            settings.setSbasSelectedSystem(liveBase != null
+                    ? liveBase.getSbasSelectedSystem()
+                    : preservedSbasSelectedSystem);
+            settings.setSbasAlertLimitProfile(liveBase != null
+                    ? liveBase.getSbasAlertLimitProfile()
+                    : preservedSbasAlertLimitProfile);
+            settings.setSbasIntegrityMode(liveBase != null
+                    ? liveBase.getSbasIntegrityMode()
+                    : preservedSbasIntegrityMode);
+            settings.setSbasShowCoverageFootprints(liveBase != null
+                    ? liveBase.isSbasShowCoverageFootprints()
+                    : preservedSbasShowCoverageFootprints);
+            settings.setSbasShowRimsStations(liveBase != null
+                    ? liveBase.isSbasShowRimsStations()
+                    : preservedSbasShowRimsStations);
+            settings.setSbasShowIgpGrid(liveBase != null
+                    ? liveBase.isSbasShowIgpGrid()
+                    : preservedSbasShowIgpGrid);
+            settings.setSbasOverlayOpacity(liveBase != null
+                    ? liveBase.getSbasOverlayOpacity()
+                    : preservedSbasOverlayOpacity);
 
             List<DataSourceConfig> combined = new ArrayList<>();
             for (DataSourceConfig.FeedCategory cat : TAB_CATEGORIES) {
@@ -767,6 +803,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case IONOSPHERE_TEC_REALTIME -> "Ionosphere TEC (Live)";
                 case IONOSPHERE_IONEX_ARCHIVE -> "Ionosphere IONEX / ROTI";
                 case SPACE_WEATHER_INDICES -> "Space Weather (Kp/Dst/F10.7)";
+                case SBAS_ORBITS_TLE -> "SBAS GEO TLEs";
+                case SBAS_OPERATOR_STATUS -> "SBAS Operator Status & Notices";
+                case SBAS_MESSAGE_ARCHIVE -> "SBAS EMS Message Archives";
             };
         }
 
@@ -993,12 +1032,16 @@ public class LiveDataSourcesDialog extends JDialog {
             int defaultInterval;
             if (category == DataSourceConfig.FeedCategory.GNSS_CATALOG
                     || category == DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE
-                    || category == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG) {
+                    || category == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG
+                    || category == DataSourceConfig.FeedCategory.SBAS_ORBITS_TLE) {
                 defaultInterval = 1440;
             } else if (category == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE) {
                 defaultInterval = 360;
+            } else if (category == DataSourceConfig.FeedCategory.SBAS_MESSAGE_ARCHIVE) {
+                defaultInterval = 60;
             } else if (category == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
-                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES) {
+                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES
+                    || category == DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS) {
                 defaultInterval = 30;
             } else {
                 defaultInterval = 15;
@@ -1015,6 +1058,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case IONOSPHERE_TEC_REALTIME -> "Custom Ionosphere TEC Feed";
                 case IONOSPHERE_IONEX_ARCHIVE -> "Custom IONEX / ROTI Archive";
                 case SPACE_WEATHER_INDICES -> "Custom Space Weather Index";
+                case SBAS_ORBITS_TLE -> "Custom SBAS GEO TLE Feed";
+                case SBAS_OPERATOR_STATUS -> "Custom SBAS Operator Status";
+                case SBAS_MESSAGE_ARCHIVE -> "Custom SBAS EMS Archive";
             };
             DataSourceConfig created = new DataSourceConfig(
                     id,
@@ -1101,6 +1147,8 @@ public class LiveDataSourcesDialog extends JDialog {
                             gnssStationCatalogClient.testConnection(snapshot);
                         case IONOSPHERE_TEC_REALTIME, IONOSPHERE_IONEX_ARCHIVE, SPACE_WEATHER_INDICES ->
                             ionosphereDataClient.testConnection(snapshot);
+                        case SBAS_ORBITS_TLE, SBAS_OPERATOR_STATUS, SBAS_MESSAGE_ARCHIVE ->
+                            new ConnectionTestResult(false, 0, 0, "Pending SbasDataClient");
                     };
                 }
 
@@ -1218,6 +1266,9 @@ public class LiveDataSourcesDialog extends JDialog {
                 case IONOSPHERE_TEC_REALTIME -> "custom-iono-tec-";
                 case IONOSPHERE_IONEX_ARCHIVE -> "custom-iono-ionex-";
                 case SPACE_WEATHER_INDICES -> "custom-swpc-";
+                case SBAS_ORBITS_TLE -> "custom-sbas-tle-";
+                case SBAS_OPERATOR_STATUS -> "custom-sbas-status-";
+                case SBAS_MESSAGE_ARCHIVE -> "custom-sbas-ems-";
             };
             String candidate;
             do {
@@ -1241,7 +1292,10 @@ public class LiveDataSourcesDialog extends JDialog {
                     || category == DataSourceConfig.FeedCategory.GNSS_OBSERVATION_ARCHIVE
                     || category == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
                     || category == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE
-                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES;
+                    || category == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES
+                    || category == DataSourceConfig.FeedCategory.SBAS_ORBITS_TLE
+                    || category == DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS
+                    || category == DataSourceConfig.FeedCategory.SBAS_MESSAGE_ARCHIVE;
         }
 
         private static JList<DataSourceConfig> createSourceList(DefaultListModel<DataSourceConfig> model) {

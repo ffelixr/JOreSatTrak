@@ -74,7 +74,8 @@ public class AwarenessSettingsStore {
         int schemaVersion = settings.getSchemaVersion();
         boolean isPreGnssSchema = schemaVersion < 2;
         boolean isPreGnssStationsSchema = schemaVersion < 3;
-        boolean isPreIonosphereSchema = schemaVersion < AwarenessSettings.CURRENT_SCHEMA_VERSION;
+        boolean isPreIonosphereSchema = schemaVersion < 4;
+        boolean isPreSbasSchema = schemaVersion < AwarenessSettings.CURRENT_SCHEMA_VERSION;
         boolean hasAnyGnssSource = sources.stream().anyMatch(s -> s.getFeedCategory() != null
                 && s.getFeedCategory().name().startsWith("GNSS_"));
         if (isPreGnssSchema && !hasAnyGnssSource) {
@@ -92,17 +93,27 @@ public class AwarenessSettingsStore {
                 }
             }
         }
-        if (isPreIonosphereSchema) {
+        if (isPreIonosphereSchema || isPreSbasSchema) {
             Set<String> existingIds = new HashSet<>();
             for (DataSourceConfig existing : sources) {
                 if (existing != null && existing.getId() != null) {
                     existingIds.add(existing.getId());
                 }
             }
-            for (DataSourceConfig def : AwarenessSettings.createDefaultIonosphereSources()) {
-                if (!existingIds.contains(def.getId())) {
-                    sources.add(def);
-                    existingIds.add(def.getId());
+            if (isPreIonosphereSchema) {
+                for (DataSourceConfig def : AwarenessSettings.createDefaultIonosphereSources()) {
+                    if (!existingIds.contains(def.getId())) {
+                        sources.add(def);
+                        existingIds.add(def.getId());
+                    }
+                }
+            }
+            if (isPreSbasSchema) {
+                for (DataSourceConfig def : AwarenessSettings.createDefaultSbasSources()) {
+                    if (!existingIds.contains(def.getId())) {
+                        sources.add(def);
+                        existingIds.add(def.getId());
+                    }
                 }
             }
         }

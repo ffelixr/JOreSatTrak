@@ -61,8 +61,8 @@ public class AwarenessSettingsStoreIonosphereMigrationTest {
         AwarenessSettingsStore store = new AwarenessSettingsStore(file);
         AwarenessSettings loaded = store.load();
 
-        assertEquals(4, AwarenessSettings.CURRENT_SCHEMA_VERSION);
-        assertEquals(4, loaded.getSchemaVersion());
+        assertEquals(5, AwarenessSettings.CURRENT_SCHEMA_VERSION);
+        assertEquals(5, loaded.getSchemaVersion());
         assertTrue(loaded.isAutoFetchOnStartup());
         assertEquals(3, loaded.getDefaultHorizonDays());
 
@@ -112,7 +112,7 @@ public class AwarenessSettingsStoreIonosphereMigrationTest {
     @Test
     void defaultsInitializeLayer4FieldsAndRoundTrip(@TempDir Path tmpDir) throws Exception {
         AwarenessSettings defaults = AwarenessSettings.createDefaults();
-        assertEquals(4, defaults.getSchemaVersion());
+        assertEquals(5, defaults.getSchemaVersion());
         assertEquals("VTEC_TECU", defaults.getIonosphereMapMetric());
         assertEquals("L1_E1", defaults.getIonosphereBand());
         assertEquals(0.45, defaults.getIonosphereHeatmapOpacity(), 1e-6);

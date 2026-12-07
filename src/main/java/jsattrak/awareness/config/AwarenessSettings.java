@@ -14,7 +14,7 @@ import jsattrak.awareness.gnss.GnssDisplayStatus;
  */
 public class AwarenessSettings {
 
-    public static final int CURRENT_SCHEMA_VERSION = 4;
+    public static final int CURRENT_SCHEMA_VERSION = 5;
 
     private int schemaVersion;
     private boolean autoFetchOnStartup;
@@ -41,6 +41,13 @@ public class AwarenessSettings {
     private Boolean ionosphereSyncSimClock = Boolean.FALSE;
     private Boolean ionosphereShowIpps = Boolean.FALSE;
     private Double ionosphereRotiElevMaskDeg = 15.0;
+    private String sbasSelectedSystem = "EGNOS";
+    private String sbasAlertLimitProfile = "LPV_200";
+    private String sbasIntegrityMode = "NOMINAL_SDD";
+    private Boolean sbasShowCoverageFootprints = Boolean.TRUE;
+    private Boolean sbasShowRimsStations = Boolean.TRUE;
+    private Boolean sbasShowIgpGrid = Boolean.FALSE;
+    private Double sbasOverlayOpacity = 0.35;
     private List<DataSourceConfig> sources = new ArrayList<>();
 
     public AwarenessSettings() {
@@ -105,8 +112,94 @@ public class AwarenessSettings {
         defaults.addAll(createDefaultGnssSources());
         defaults.addAll(createDefaultGnssStationSources());
         defaults.addAll(createDefaultIonosphereSources());
+        defaults.addAll(createDefaultSbasSources());
         settings.setSources(defaults);
         return settings;
+    }
+
+    /**
+     * Builds the default Layer-5 SBAS GEO TLE, operator status/notice, and EMS archive sources.
+     * Live GEO TLEs and EGNOS/WAAS operator status feeds default to zero-login public access;
+     * {@code sbas-ems-archive} defaults to disabled.
+     */
+    public static List<DataSourceConfig> createDefaultSbasSources() {
+        List<DataSourceConfig> sbas = new ArrayList<>();
+        sbas.add(new DataSourceConfig(
+                "celestrak-sbas-tle",
+                DataSourceConfig.FeedCategory.SBAS_ORBITS_TLE,
+                "CELESTRAK",
+                "CelesTrak SBAS GEO TLEs",
+                "https://celestrak.org/NORAD/elements/gp.php?GROUP=sbas&FORMAT=csv",
+                true,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                1440,
+                false
+        ));
+        sbas.add(new DataSourceConfig(
+                "egnos-gsc-status",
+                DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS,
+                "EGNOS",
+                "EGNOS Service Centre (Status)",
+                "https://egnos.gsc-europa.eu/",
+                true,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        sbas.add(new DataSourceConfig(
+                "egnos-gsc-notices",
+                DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS,
+                "EGNOS_NOTICES",
+                "EGNOS Service Centre Notices",
+                "https://egnos.gsc-europa.eu/documents/service-notices",
+                true,
+                2,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                60,
+                false
+        ));
+        sbas.add(new DataSourceConfig(
+                "faa-waas-status",
+                DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS,
+                "WAAS",
+                "FAA WAAS NSTB Satellite Status",
+                "https://www.nstb.tc.faa.gov/RT_WaasSatelliteStatus.htm",
+                true,
+                3,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                30,
+                false
+        ));
+        sbas.add(new DataSourceConfig(
+                "sbas-ems-archive",
+                DataSourceConfig.FeedCategory.SBAS_MESSAGE_ARCHIVE,
+                "EMS",
+                "EGNOS / SBAS EMS Message Archive",
+                "https://egnos.gsc-europa.eu/ems/",
+                false,
+                1,
+                AuthMode.NONE,
+                "",
+                "",
+                "",
+                60,
+                false
+        ));
+        return sbas;
     }
 
     /**
@@ -704,6 +797,70 @@ public class AwarenessSettings {
 
     public void setIonosphereRotiElevMaskDeg(double ionosphereRotiElevMaskDeg) {
         this.ionosphereRotiElevMaskDeg = ionosphereRotiElevMaskDeg;
+    }
+
+    public String getSbasSelectedSystem() {
+        return (sbasSelectedSystem != null && !sbasSelectedSystem.isBlank())
+                ? sbasSelectedSystem : "EGNOS";
+    }
+
+    public void setSbasSelectedSystem(String sbasSelectedSystem) {
+        this.sbasSelectedSystem = (sbasSelectedSystem != null && !sbasSelectedSystem.isBlank())
+                ? sbasSelectedSystem : "EGNOS";
+    }
+
+    public String getSbasAlertLimitProfile() {
+        return (sbasAlertLimitProfile != null && !sbasAlertLimitProfile.isBlank())
+                ? sbasAlertLimitProfile : "LPV_200";
+    }
+
+    public void setSbasAlertLimitProfile(String sbasAlertLimitProfile) {
+        this.sbasAlertLimitProfile = (sbasAlertLimitProfile != null && !sbasAlertLimitProfile.isBlank())
+                ? sbasAlertLimitProfile : "LPV_200";
+    }
+
+    public String getSbasIntegrityMode() {
+        return (sbasIntegrityMode != null && !sbasIntegrityMode.isBlank())
+                ? sbasIntegrityMode : "NOMINAL_SDD";
+    }
+
+    public void setSbasIntegrityMode(String sbasIntegrityMode) {
+        this.sbasIntegrityMode = (sbasIntegrityMode != null && !sbasIntegrityMode.isBlank())
+                ? sbasIntegrityMode : "NOMINAL_SDD";
+    }
+
+    public boolean isSbasShowCoverageFootprints() {
+        return sbasShowCoverageFootprints == null || sbasShowCoverageFootprints.booleanValue();
+    }
+
+    public void setSbasShowCoverageFootprints(boolean sbasShowCoverageFootprints) {
+        this.sbasShowCoverageFootprints = sbasShowCoverageFootprints;
+    }
+
+    public boolean isSbasShowRimsStations() {
+        return sbasShowRimsStations == null || sbasShowRimsStations.booleanValue();
+    }
+
+    public void setSbasShowRimsStations(boolean sbasShowRimsStations) {
+        this.sbasShowRimsStations = sbasShowRimsStations;
+    }
+
+    public boolean isSbasShowIgpGrid() {
+        return sbasShowIgpGrid != null && sbasShowIgpGrid.booleanValue();
+    }
+
+    public void setSbasShowIgpGrid(boolean sbasShowIgpGrid) {
+        this.sbasShowIgpGrid = sbasShowIgpGrid;
+    }
+
+    public double getSbasOverlayOpacity() {
+        return (sbasOverlayOpacity != null && Double.isFinite(sbasOverlayOpacity))
+                ? Math.max(0.0, Math.min(1.0, sbasOverlayOpacity)) : 0.35;
+    }
+
+    public void setSbasOverlayOpacity(double sbasOverlayOpacity) {
+        this.sbasOverlayOpacity = Double.isFinite(sbasOverlayOpacity)
+                ? Math.max(0.0, Math.min(1.0, sbasOverlayOpacity)) : 0.35;
     }
 
     /**
