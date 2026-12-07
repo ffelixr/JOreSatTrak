@@ -1,0 +1,192 @@
+{
+  "title": "Training: EGNOS Storm / VPL Exceedance",
+  "description": "Offline EGNOS ionospheric storm scenario: PRN 121 broadcasts MT 0 (Test / Do Not Use), operational PRN 123 & 136 broadcast elevated GIVEI 12-13 and UDREI 7-8, driving VPL > 35 m (LPV-200 UNAVAILABLE).",
+  "system": "EGNOS",
+  "observer": {
+    "label": "Madrid (EGNOS Storm)",
+    "latDeg": 40.42,
+    "lonDeg": -3.7,
+    "altMeters": 650.0
+  },
+  "fallbackSkyPoints": [
+    {
+      "prnId": "G01",
+      "azimuthDeg": 25.0,
+      "elevationDeg": 58.0
+    },
+    {
+      "prnId": "G02",
+      "azimuthDeg": 78.0,
+      "elevationDeg": 34.0
+    },
+    {
+      "prnId": "G03",
+      "azimuthDeg": 135.0,
+      "elevationDeg": 49.0
+    },
+    {
+      "prnId": "G04",
+      "azimuthDeg": 192.0,
+      "elevationDeg": 24.0
+    },
+    {
+      "prnId": "G05",
+      "azimuthDeg": 242.0,
+      "elevationDeg": 62.0
+    },
+    {
+      "prnId": "G06",
+      "azimuthDeg": 295.0,
+      "elevationDeg": 38.0
+    },
+    {
+      "prnId": "G07",
+      "azimuthDeg": 335.0,
+      "elevationDeg": 22.0
+    },
+    {
+      "prnId": "G08",
+      "azimuthDeg": 112.0,
+      "elevationDeg": 74.0
+    },
+    {
+      "prnId": "G09",
+      "azimuthDeg": 218.0,
+      "elevationDeg": 41.0
+    }
+  ],
+  "notices": [
+    {
+      "noticeId": "TRAIN-EGNOS-STORM-01",
+      "severity": "OUTAGE",
+      "relativePublishedHour": 0.0,
+      "relativeStartHour": 0.0,
+      "relativeEndHour": 24.0,
+      "title": "Training Scenario: Severe European Ionospheric Storm & PRN 121 MT 0",
+      "summary": "PRN 121 is broadcasting DO-229 MT 0 (Test / Do Not Use) and is excluded. Active GEOs PRN 123/136 report GIVEI 12-13 across Europe, causing VPL > 35 m (LPV-200 unavailable).",
+      "sourceUrl": "offline://training/egnos-storm-degraded"
+    }
+  ],
+  "emsFrames": [
+    {
+      "prn": 121,
+      "relativeSeconds": 54000,
+      "mt": 0,
+      "hex64": "5300000000000000000000000000000000000000000000000000000034743E00"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54001,
+      "mt": 0,
+      "hex64": "9A00000000000000000000000000000000000000000000000000000029737F80"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFC00000000000000000000000000000000000000000000000009B72C6C0"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A0ABFFC000007FFC000007FFC000007FFC000007FFDE1E21E1FA223F9304F00"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54002,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD406560401FEC0A10B3F7FE037F9055AB600"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54003,
+      "mt": 18,
+      "hex64": "53489200000000000FC00007E00003F00001F800007E00003F00000012AFCF80"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54004,
+      "mt": 26,
+      "hex64": "9A6900B1A59D2D696F4B1A59D2D696F4B1A59D2D696F4B1A59D2D6C01D946480"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54005,
+      "mt": 26,
+      "hex64": "C66904B1A59D2D696F4B1A59D2D696F4B1A59D2D696F4B1A59D2D6C03DD0A600"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "536908B1A59D2D696F4B1A59DFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC00A62C680"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54007,
+      "mt": 18,
+      "hex64": "9A489600000F000007800003C000000000000000000000000000000002F301C0"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54008,
+      "mt": 26,
+      "hex64": "C66940A1851C29614F0A1851C29614F0A1851C29614F3FFFFFFFFFC024F41D00"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFC00000000000000000000000000000000000000000000000009B72C6C0"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A0ABFFC000007FFC000007FFC000007FFC000007FFDE1E21E1FA223F9304F00"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54002,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD406560401FEC0A10B3F7FE037F9055AB600"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54003,
+      "mt": 18,
+      "hex64": "53489200000000000FC00007E00003F00001F800007E00003F00000012AFCF80"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54004,
+      "mt": 26,
+      "hex64": "9A6900B1A59D2D696F4B1A59D2D696F4B1A59D2D696F4B1A59D2D6C01D946480"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54005,
+      "mt": 26,
+      "hex64": "C66904B1A59D2D696F4B1A59D2D696F4B1A59D2D696F4B1A59D2D6C03DD0A600"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "536908B1A59D2D696F4B1A59DFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC00A62C680"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54007,
+      "mt": 18,
+      "hex64": "9A489600000F000007800003C000000000000000000000000000000002F301C0"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54008,
+      "mt": 26,
+      "hex64": "C66940A1851C29614F0A1851C29614F0A1851C29614F3FFFFFFFFFC024F41D00"
+    }
+  ]
+}

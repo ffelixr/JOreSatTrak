@@ -1,0 +1,234 @@
+{
+  "title": "Training: EGNOS Nominal Europe",
+  "description": "Offline EGNOS LPV-200 nominal scenario at Madrid with operational GEOs (PRN 121, 123, 136), low UDREI (3-4), nominal European IGPs (GIVEI 5-6), and LPV-200 AVAILABLE.",
+  "system": "EGNOS",
+  "observer": {
+    "label": "Madrid (EGNOS Nominal)",
+    "latDeg": 40.42,
+    "lonDeg": -3.7,
+    "altMeters": 650.0
+  },
+  "fallbackSkyPoints": [
+    {
+      "prnId": "G01",
+      "azimuthDeg": 25.0,
+      "elevationDeg": 58.0
+    },
+    {
+      "prnId": "G02",
+      "azimuthDeg": 78.0,
+      "elevationDeg": 34.0
+    },
+    {
+      "prnId": "G03",
+      "azimuthDeg": 135.0,
+      "elevationDeg": 49.0
+    },
+    {
+      "prnId": "G04",
+      "azimuthDeg": 192.0,
+      "elevationDeg": 24.0
+    },
+    {
+      "prnId": "G05",
+      "azimuthDeg": 242.0,
+      "elevationDeg": 62.0
+    },
+    {
+      "prnId": "G06",
+      "azimuthDeg": 295.0,
+      "elevationDeg": 38.0
+    },
+    {
+      "prnId": "G07",
+      "azimuthDeg": 335.0,
+      "elevationDeg": 22.0
+    },
+    {
+      "prnId": "G08",
+      "azimuthDeg": 112.0,
+      "elevationDeg": 74.0
+    },
+    {
+      "prnId": "G09",
+      "azimuthDeg": 218.0,
+      "elevationDeg": 41.0
+    }
+  ],
+  "notices": [
+    {
+      "noticeId": "TRAIN-EGNOS-NOM-01",
+      "severity": "INFO",
+      "relativePublishedHour": 0.0,
+      "relativeStartHour": 0.0,
+      "relativeEndHour": 24.0,
+      "title": "Training Scenario: EGNOS Nominal Operations (OS / SoL / LPV-200)",
+      "summary": "Offline EGNOS training scenario active with operational GEO PRN 121, 123, and 136 broadcasting nominal UDREI 3-4 and European IGP GIVEI 5-6.",
+      "sourceUrl": "offline://training/egnos-nominal-europe"
+    }
+  ],
+  "emsFrames": [
+    {
+      "prn": 121,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFC00000000000000000000000000000000000000000000000005854BB40"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1157E1364300"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54002,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54003,
+      "mt": 18,
+      "hex64": "53489100000000000FC00007E00003F00001F800007E00003F00000005C7F6C0"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54004,
+      "mt": 26,
+      "hex64": "9A69002CA1750C286542CA1750C286542CA1750C286542CA1750C2A005C4E880"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54005,
+      "mt": 26,
+      "hex64": "C669042CA1750C286542CA1750C286542CA1750C286542CA1750C2A025802A00"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "5369082CA1750C286542CA175FFFFFFFFFFFFFFFFFFFFFFFFFFFFFA009A6A300"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54007,
+      "mt": 18,
+      "hex64": "9A489500000F000007800003C0000000000000000000000000000000159B3880"
+    },
+    {
+      "prn": 121,
+      "relativeSeconds": 54008,
+      "mt": 26,
+      "hex64": "C6694028C1560B305D828C1560B305D828C1560B305DBFFFFFFFFFA026C59E80"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFC00000000000000000000000000000000000000000000000005854BB40"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1157E1364300"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54002,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54003,
+      "mt": 18,
+      "hex64": "53489100000000000FC00007E00003F00001F800007E00003F00000005C7F6C0"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54004,
+      "mt": 26,
+      "hex64": "9A69002CA1750C286542CA1750C286542CA1750C286542CA1750C2A005C4E880"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54005,
+      "mt": 26,
+      "hex64": "C669042CA1750C286542CA1750C286542CA1750C286542CA1750C2A025802A00"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "5369082CA1750C286542CA175FFFFFFFFFFFFFFFFFFFFFFFFFFFFFA009A6A300"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54007,
+      "mt": 18,
+      "hex64": "9A489500000F000007800003C0000000000000000000000000000000159B3880"
+    },
+    {
+      "prn": 123,
+      "relativeSeconds": 54008,
+      "mt": 26,
+      "hex64": "C6694028C1560B305D828C1560B305D828C1560B305DBFFFFFFFFFA026C59E80"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFC00000000000000000000000000000000000000000000000005854BB40"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1157E1364300"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54002,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54003,
+      "mt": 18,
+      "hex64": "53489100000000000FC00007E00003F00001F800007E00003F00000005C7F6C0"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54004,
+      "mt": 26,
+      "hex64": "9A69002CA1750C286542CA1750C286542CA1750C286542CA1750C2A005C4E880"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54005,
+      "mt": 26,
+      "hex64": "C669042CA1750C286542CA1750C286542CA1750C286542CA1750C2A025802A00"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "5369082CA1750C286542CA175FFFFFFFFFFFFFFFFFFFFFFFFFFFFFA009A6A300"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54007,
+      "mt": 18,
+      "hex64": "9A489500000F000007800003C0000000000000000000000000000000159B3880"
+    },
+    {
+      "prn": 136,
+      "relativeSeconds": 54008,
+      "mt": 26,
+      "hex64": "C6694028C1560B305D828C1560B305D828C1560B305DBFFFFFFFFFA026C59E80"
+    }
+  ]
+}
