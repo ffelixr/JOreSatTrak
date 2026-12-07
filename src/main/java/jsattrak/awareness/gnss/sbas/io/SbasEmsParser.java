@@ -10,12 +10,14 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.TreeMap;
 import jsattrak.awareness.gnss.ionosphere.io.IonexCompressionUtil;
 import jsattrak.awareness.gnss.sbas.SbasSystem;
@@ -275,6 +277,7 @@ public final class SbasEmsParser {
         state.prnMask = mask;
         if (changed) {
             state.fastCorrections.clear();
+            state.prnsWithFastCorrection.clear();
             state.longTermCorrections.clear();
         }
         applyPendingForIodp(state, iodp);
@@ -314,8 +317,23 @@ public final class SbasEmsParser {
             String prnId = state.prnMask.get(slot);
             int iodf = iodfs[Math.min(3, slot / 13)];
             SbasFastCorrection prev = state.fastCorrections.get(prnId);
-            double prevFc = prev != null ? prev.fcMeters() : 0.0;
-            state.fastCorrections.put(prnId, new SbasFastCorrection(prnId, prevFc, udrei, iodf, epochMillis));
+            if (udrei >= 14) {
+                double prevFc = (prev != null && state.prnsWithFastCorrection.contains(prnId))
+                        ? prev.fcMeters() : 0.0;
+                int effectiveIodf = (prev != null && state.prnsWithFastCorrection.contains(prnId))
+                        ? prev.iodf() : iodf;
+                state.fastCorrections.put(
+                        prnId, new SbasFastCorrection(prnId, prevFc, udrei, effectiveIodf, epochMillis));
+            } else if (prev != null && state.prnsWithFastCorrection.contains(prnId)) {
+                if (iodf == 3 || prev.iodf() == iodf) {
+                    state.fastCorrections.put(
+                            prnId, new SbasFastCorrection(prnId, prev.fcMeters(), udrei, prev.iodf(), epochMillis));
+                } else {
+                    // Per RTCA DO-229 A.4.4.3 / A.4.5.1, an IODF mismatch invalidates the prior FC.
+                    state.fastCorrections.put(
+                            prnId, new SbasFastCorrection(prnId, prev.fcMeters(), 14, prev.iodf(), epochMillis));
+                }
+            }
         }
     }
 
@@ -484,6 +502,7 @@ public final class SbasEmsParser {
                 break;
             }
             String prnId = state.prnMask.get(slot);
+            state.prnsWithFastCorrection.add(prnId);
             state.fastCorrections.put(
                     prnId,
                     new SbasFastCorrection(prnId, block.fcMeters[i], block.udrei[i], block.iodf, block.epochMillis));
@@ -684,6 +703,7 @@ public final class SbasEmsParser {
         int iodi = -1;
         List<String> prnMask = List.of();
         final Map<String, SbasFastCorrection> fastCorrections = new LinkedHashMap<>();
+        final Set<String> prnsWithFastCorrection = new HashSet<>();
         final Map<String, SbasLongTermCorrection> longTermCorrections = new LinkedHashMap<>();
         final Map<Integer, IgpBandMask> igpMasksByBand = new HashMap<>();
         final Map<IgpKey, SbasIgpPoint> igpPointsByKey = new LinkedHashMap<>();

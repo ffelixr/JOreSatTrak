@@ -260,6 +260,64 @@ class SbasEmsParserTest {
         assertEquals(2.50, snap.igpPoints().get(0).verticalDelayMeters(), 1e-9);
     }
 
+    @Test
+    void enforcesMt6PriorFcAndIodfMatchingRules() throws Exception {
+        // Case (a) + alert: MT 1 enables G01..G15, no MT 2 yet; MT 6 sets G01..G04 UDREI=4, G05 UDREI=15.
+        // G01..G04 must NOT be fabricated as eligible 0.0 m FCs; G05 alert must be recorded.
+        byte[] mt6NoPrior = buildMt6Payload(0, 4);
+        SbasEmsParser.writeBits(mt6NoPrior, 8 + 4 * 4, 4, 15); // G05 alert UDREI=15
+
+        String caseA = emsLine(123, "28 05 10 15 00 00", 1, buildMt1Payload(1, 1, 15))
+                + emsLine(123, "28 05 10 15 00 01", 6, mt6NoPrior)
+                + emsLine(123, "28 05 10 15 00 02", 6, buildMt6Payload(0, 4));
+        SbasCorrectionSnapshot snapA = SbasEmsParser.parse(
+                caseA.getBytes(StandardCharsets.UTF_8), "mt6_no_prior.ems", "MT6 No Prior").get(0);
+        assertFalse(snapA.fastCorrections().containsKey("G01"),
+                "MT 6 with UDREI <= 13 must not fabricate 0.0 m FC without prior MT 2-5/24");
+        assertFalse(snapA.isPrnEligible("G01"));
+        assertEquals(15, snapA.fastCorrections().get("G05").udrei());
+        assertFalse(snapA.isPrnEligible("G05"),
+                "Prior MT 6 alert without MT 2-5/24 must not become eligible on subsequent MT 6");
+
+        // Case (b) & (c): MT 2 sets IODF=2 (G01 +1.25 m UDREI=4; G02 -0.50 m UDREI=4).
+        // 1) MT 6 with matching IODF=2 updates G01 UDREI=6 while preserving +1.25 m FC.
+        // 2) MT 6 with IODF=3 updates G01 UDREI=3 while preserving +1.25 m FC.
+        // 3) MT 6 with mismatched IODF=1 marks G01 UDREI=14 (Not Monitored).
+        // 4) MT 6 with UDREI=15 alert always applies even if IODF=1 mismatches.
+        byte[] mt6MatchIodf2 = buildMt6Payload(2, 6);
+        byte[] mt6WildcardIodf3 = buildMt6Payload(3, 3);
+        byte[] mt6MismatchIodf1 = buildMt6Payload(1, 2);
+        SbasEmsParser.writeBits(mt6MismatchIodf1, 8 + 4, 4, 15); // G02 alert UDREI=15
+
+        String matchAndWildcard = emsLine(123, "28 05 10 15 00 00", 1, buildMt1Payload(1, 1, 13))
+                + emsLine(123, "28 05 10 15 00 01", 2, buildMt2SamplePayload())
+                + emsLine(123, "28 05 10 15 00 02", 6, mt6MatchIodf2);
+        SbasCorrectionSnapshot snapMatch = SbasEmsParser.parse(
+                matchAndWildcard.getBytes(StandardCharsets.UTF_8), "mt6_match.ems", "MT6 Match").get(0);
+        assertEquals(1.25, snapMatch.fastCorrections().get("G01").fcMeters(), 1e-9);
+        assertEquals(6, snapMatch.fastCorrections().get("G01").udrei());
+        assertTrue(snapMatch.isPrnEligible("G01"));
+
+        String wildcard = matchAndWildcard
+                + emsLine(123, "28 05 10 15 00 03", 6, mt6WildcardIodf3);
+        SbasCorrectionSnapshot snapWildcard = SbasEmsParser.parse(
+                wildcard.getBytes(StandardCharsets.UTF_8), "mt6_wildcard.ems", "MT6 Wildcard").get(0);
+        assertEquals(1.25, snapWildcard.fastCorrections().get("G01").fcMeters(), 1e-9);
+        assertEquals(3, snapWildcard.fastCorrections().get("G01").udrei());
+        assertTrue(snapWildcard.isPrnEligible("G01"));
+
+        String mismatch = wildcard
+                + emsLine(123, "28 05 10 15 00 04", 6, mt6MismatchIodf1);
+        SbasCorrectionSnapshot snapMismatch = SbasEmsParser.parse(
+                mismatch.getBytes(StandardCharsets.UTF_8), "mt6_mismatch.ems", "MT6 Mismatch").get(0);
+        assertEquals(14, snapMismatch.fastCorrections().get("G01").udrei(),
+                "Mismatched IODF (!=3) must mark UDREI=14");
+        assertFalse(snapMismatch.isPrnEligible("G01"));
+        assertEquals(15, snapMismatch.fastCorrections().get("G02").udrei(),
+                "UDREI >= 14 alerts must always apply");
+        assertFalse(snapMismatch.isPrnEligible("G02"));
+    }
+
     private static String emsLine(int prn, String yymmddhhmmss, int mt, byte[] payload27) {
         int preamble = 0x53;
         String hex = SbasCrc24q.encodeFrameHex64(preamble, mt, payload27);
@@ -310,11 +368,15 @@ class SbasEmsParserTest {
     }
 
     private static byte[] buildMt6Payload(int udrei) {
+        return buildMt6Payload(3, udrei);
+    }
+
+    private static byte[] buildMt6Payload(int iodf, int udrei) {
         byte[] p = new byte[27];
-        SbasEmsParser.writeBits(p, 0, 2, 3);
-        SbasEmsParser.writeBits(p, 2, 2, 3);
-        SbasEmsParser.writeBits(p, 4, 2, 3);
-        SbasEmsParser.writeBits(p, 6, 2, 3);
+        SbasEmsParser.writeBits(p, 0, 2, iodf);
+        SbasEmsParser.writeBits(p, 2, 2, iodf);
+        SbasEmsParser.writeBits(p, 4, 2, iodf);
+        SbasEmsParser.writeBits(p, 6, 2, iodf);
         for (int s = 0; s < 51; s++) {
             SbasEmsParser.writeBits(p, 8 + s * 4, 4, udrei);
         }
