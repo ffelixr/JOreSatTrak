@@ -58,6 +58,7 @@ import jsattrak.awareness.gnss.net.BroadcastNavClient;
 import jsattrak.awareness.gnss.net.GnssCatalogClient;
 import jsattrak.awareness.gnss.net.GnssStationCatalogClient;
 import jsattrak.awareness.gnss.net.OperatorStatusClient;
+import jsattrak.awareness.gnss.sbas.net.SbasDataClient;
 import jsattrak.awareness.net.ConnectionTestResult;
 import jsattrak.awareness.net.LaunchApiClient;
 import jsattrak.awareness.tle.TleFeedClient;
@@ -183,6 +184,7 @@ public class LiveDataSourcesDialog extends JDialog {
         private final OperatorStatusClient operatorStatusClient;
         private final GnssStationCatalogClient gnssStationCatalogClient;
         private final IonosphereDataClient ionosphereDataClient;
+        private final SbasDataClient sbasDataClient;
         private final Runnable onClose;
         private final int preservedDefaultHorizonDays;
         private final boolean preservedGnssShowOrbitRings3d;
@@ -289,6 +291,7 @@ public class LiveDataSourcesDialog extends JDialog {
                     : new OperatorStatusClient();
             this.gnssStationCatalogClient = new GnssStationCatalogClient();
             this.ionosphereDataClient = new IonosphereDataClient();
+            this.sbasDataClient = new SbasDataClient();
             this.onClose = onClose;
 
             setBorder(new EmptyBorder(12, 12, 12, 12));
@@ -1148,7 +1151,7 @@ public class LiveDataSourcesDialog extends JDialog {
                         case IONOSPHERE_TEC_REALTIME, IONOSPHERE_IONEX_ARCHIVE, SPACE_WEATHER_INDICES ->
                             ionosphereDataClient.testConnection(snapshot);
                         case SBAS_ORBITS_TLE, SBAS_OPERATOR_STATUS, SBAS_MESSAGE_ARCHIVE ->
-                            new ConnectionTestResult(false, 0, 0, "Pending SbasDataClient");
+                            sbasDataClient.testConnection(snapshot);
                     };
                 }
 
