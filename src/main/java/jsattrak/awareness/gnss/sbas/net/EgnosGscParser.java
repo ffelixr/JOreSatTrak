@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import jsattrak.awareness.gnss.sbas.SbasGeoStatus;
 import jsattrak.awareness.gnss.sbas.SbasServiceNotice;
 import jsattrak.awareness.gnss.sbas.SbasSystem;
@@ -23,6 +24,8 @@ import org.w3c.dom.NodeList;
 public final class EgnosGscParser {
 
     private static final String SOURCE_NAME = "EGNOS GSC";
+    private static final Pattern NOTICE_ID_PATTERN =
+            Pattern.compile("^(?:SN|EGNOS|SBAS|NOTAM|N)[-_A-Z0-9]*\\d+$", Pattern.CASE_INSENSITIVE);
 
     private EgnosGscParser() {
     }
@@ -42,12 +45,18 @@ public final class EgnosGscParser {
         }
 
         if (SbasParserUtil.looksLikeHtml(trimmed)) {
-            SbasParserUtil.HtmlTable table = SbasParserUtil.extractFirstHtmlTable(trimmed);
-            List<SbasServiceNotice> parsed = parseNoticesHtmlTable(table, fallbackUrl, fetchedAtMillis);
-            if (!parsed.isEmpty()) {
-                return new ParseNoticeResult(parsed, false);
+            List<SbasParserUtil.HtmlTable> tables = SbasParserUtil.extractHtmlTables(trimmed);
+            List<SbasServiceNotice> parsed = new ArrayList<>();
+            boolean hasNoticeHeader = false;
+            for (SbasParserUtil.HtmlTable table : tables) {
+                if (SbasParserUtil.hasHeaderMatching(table.headers(), "notice", "title", "subject", "severity")) {
+                    hasNoticeHeader = true;
+                }
+                parsed.addAll(parseNoticesHtmlTable(table, fallbackUrl, fetchedAtMillis));
             }
-            boolean hasNoticeHeader = SbasParserUtil.hasHeaderMatching(table.headers(), "notice", "title", "subject", "severity");
+            if (!parsed.isEmpty()) {
+                return new ParseNoticeResult(List.copyOf(parsed), false);
+            }
             boolean shell = SbasParserUtil.isSpaOrJsShell(trimmed, hasNoticeHeader);
             return new ParseNoticeResult(List.of(), shell);
         }
@@ -74,12 +83,18 @@ public final class EgnosGscParser {
         }
 
         if (SbasParserUtil.looksLikeHtml(trimmed)) {
-            SbasParserUtil.HtmlTable table = SbasParserUtil.extractFirstHtmlTable(trimmed);
-            Map<Integer, GeoOperatorUpdate> parsed = parseStatusHtmlTable(table, fetchedAtMillis);
-            if (!parsed.isEmpty()) {
-                return new ParseStatusResult(parsed, false);
+            List<SbasParserUtil.HtmlTable> tables = SbasParserUtil.extractHtmlTables(trimmed);
+            Map<Integer, GeoOperatorUpdate> parsed = new LinkedHashMap<>();
+            boolean hasStatusHeader = false;
+            for (SbasParserUtil.HtmlTable table : tables) {
+                if (SbasParserUtil.hasHeaderMatching(table.headers(), "prn", "geo", "status")) {
+                    hasStatusHeader = true;
+                }
+                parsed.putAll(parseStatusHtmlTable(table, fetchedAtMillis));
             }
-            boolean hasStatusHeader = SbasParserUtil.hasHeaderMatching(table.headers(), "prn", "geo", "status");
+            if (!parsed.isEmpty()) {
+                return new ParseStatusResult(Map.copyOf(parsed), false);
+            }
             boolean shell = SbasParserUtil.isSpaOrJsShell(trimmed, hasStatusHeader);
             return new ParseStatusResult(Map.of(), shell);
         }
@@ -222,6 +237,12 @@ public final class EgnosGscParser {
         int endCol = SbasParserUtil.findColumnIndex(table.headers(), "effective end", "end", "to", "until");
         int sumCol = SbasParserUtil.findColumnIndex(table.headers(), "summary", "description", "details");
 
+        boolean hasRecognizedHeaders = titleCol >= 0 || sevCol >= 0 || startCol >= 0 || sumCol >= 0
+                || SbasParserUtil.hasHeaderMatching(table.headers(), "notice");
+        if (!table.headers().isEmpty() && !hasRecognizedHeaders) {
+            return List.of();
+        }
+
         List<SbasServiceNotice> out = new ArrayList<>();
         int idx = 1;
         for (List<String> row : table.rows()) {
@@ -242,6 +263,10 @@ public final class EgnosGscParser {
                 start = SbasParserUtil.parseTimestampMillis(row.get(3));
             }
             long end = endCol >= 0 ? SbasParserUtil.parseTimestampMillis(SbasParserUtil.cellAt(row, endCol)) : 0L;
+            if (table.headers().isEmpty() && !NOTICE_ID_PATTERN.matcher(noticeId).matches() && start == 0L) {
+                // Headerless tables must exhibit an explicit notice ID or parseable timestamp to be treated as notices.
+                continue;
+            }
             String summary = sumCol >= 0 ? SbasParserUtil.cellAt(row, sumCol)
                     : (row.size() >= 5 ? row.get(4) : title);
             if (noticeId.isEmpty()) {

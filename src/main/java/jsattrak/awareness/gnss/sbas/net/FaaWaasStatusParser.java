@@ -39,12 +39,18 @@ public final class FaaWaasStatusParser {
         }
 
         if (SbasParserUtil.looksLikeHtml(trimmed)) {
-            SbasParserUtil.HtmlTable table = SbasParserUtil.extractFirstHtmlTable(trimmed);
-            Map<Integer, GeoOperatorUpdate> parsed = parseHtmlTable(table, fetchedAtMillis);
-            if (!parsed.isEmpty()) {
-                return new ParseStatusResult(parsed, false);
+            List<SbasParserUtil.HtmlTable> tables = SbasParserUtil.extractHtmlTables(trimmed);
+            Map<Integer, GeoOperatorUpdate> parsed = new LinkedHashMap<>();
+            boolean hasStatusHeader = false;
+            for (SbasParserUtil.HtmlTable table : tables) {
+                if (SbasParserUtil.hasHeaderMatching(table.headers(), "prn", "geo", "status")) {
+                    hasStatusHeader = true;
+                }
+                parsed.putAll(parseHtmlTable(table, fetchedAtMillis));
             }
-            boolean hasStatusHeader = SbasParserUtil.hasHeaderMatching(table.headers(), "prn", "geo", "status");
+            if (!parsed.isEmpty()) {
+                return new ParseStatusResult(Map.copyOf(parsed), false);
+            }
             boolean shell = SbasParserUtil.isSpaOrJsShell(trimmed, hasStatusHeader);
             return new ParseStatusResult(Map.of(), shell);
         }
@@ -67,12 +73,15 @@ public final class FaaWaasStatusParser {
 
         for (List<String> row : table.rows()) {
             String joined = String.join(" ", row);
-            Integer prn = prnCol >= 0
-                    ? resolveWaasPrn(SbasParserUtil.cellAt(row, prnCol), true)
-                    : resolveWaasPrn(joined, allowBare);
-            if (prn == null && row.size() >= 2) {
-                // Fallback when table uses <td> headers or lacks <th>
-                prn = resolveWaasPrn(row.get(1), true);
+            Integer prn;
+            if (prnCol >= 0) {
+                prn = resolveWaasPrn(SbasParserUtil.cellAt(row, prnCol), true);
+            } else {
+                prn = resolveWaasPrn(joined, allowBare);
+                if (prn == null && row.size() >= 2) {
+                    // Fallback only when table has no PRN header and PRN is in column 1
+                    prn = resolveWaasPrn(row.get(1), true);
+                }
             }
             if (prn == null) {
                 continue;

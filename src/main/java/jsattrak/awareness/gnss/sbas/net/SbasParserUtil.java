@@ -28,6 +28,8 @@ import org.xml.sax.InputSource;
  */
 final class SbasParserUtil {
 
+    private static final Pattern TABLE_PATTERN =
+            Pattern.compile("<table\\b[^>]*>((?:(?!<table\\b).)*?)</table>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern TR_PATTERN =
             Pattern.compile("<tr\\b[^>]*>(.*?)</tr>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern CELL_PATTERN =
@@ -37,7 +39,7 @@ final class SbasParserUtil {
     private static final Pattern PRN_EXPLICIT_PATTERN =
             Pattern.compile("\\b(?:PRN\\s*[-:]?\\s*|S)(1[2-5]\\d)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRN_BARE_PATTERN =
-            Pattern.compile("\\b(1[2-5]\\d)\\b");
+            Pattern.compile("(?<![.\\d])\\b(1[2-5]\\d)\\b(?![.\\d])");
     private static final Pattern TEST_WORD_PATTERN =
             Pattern.compile("\\bTEST\\b", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter SPACE_UTC_SECONDS =
@@ -93,28 +95,39 @@ final class SbasParserUtil {
         return !lower.contains("no active service notices") && !lower.contains("no service notices");
     }
 
-    static HtmlTable extractFirstHtmlTable(String html) {
-        List<String> headers = List.of();
-        List<List<String>> rows = new ArrayList<>();
-        Matcher trMatcher = TR_PATTERN.matcher(html);
-        while (trMatcher.find()) {
-            String rawRow = trMatcher.group(1);
-            boolean hasTh = TH_PATTERN.matcher(rawRow).find();
-            List<String> cells = new ArrayList<>();
-            Matcher cellMatcher = CELL_PATTERN.matcher(rawRow);
-            while (cellMatcher.find()) {
-                cells.add(stripTagsAndDecode(cellMatcher.group(1)));
+    static List<HtmlTable> extractHtmlTables(String html) {
+        if (html == null || html.isEmpty()) {
+            return List.of();
+        }
+        List<HtmlTable> tables = new ArrayList<>();
+        Matcher tableMatcher = TABLE_PATTERN.matcher(html);
+        while (tableMatcher.find()) {
+            String tableBody = tableMatcher.group(1);
+            List<String> headers = List.of();
+            List<List<String>> rows = new ArrayList<>();
+            Matcher trMatcher = TR_PATTERN.matcher(tableBody);
+            while (trMatcher.find()) {
+                String rawRow = trMatcher.group(1);
+                boolean hasTh = TH_PATTERN.matcher(rawRow).find();
+                List<String> cells = new ArrayList<>();
+                Matcher cellMatcher = CELL_PATTERN.matcher(rawRow);
+                while (cellMatcher.find()) {
+                    cells.add(stripTagsAndDecode(cellMatcher.group(1)));
+                }
+                if (cells.isEmpty()) {
+                    continue;
+                }
+                if (hasTh && headers.isEmpty() && !rawRow.toLowerCase(Locale.ROOT).contains("<td")) {
+                    headers = List.copyOf(cells);
+                } else if (rawRow.toLowerCase(Locale.ROOT).contains("<td")) {
+                    rows.add(List.copyOf(cells));
+                }
             }
-            if (cells.isEmpty()) {
-                continue;
-            }
-            if (hasTh && headers.isEmpty() && !rawRow.toLowerCase(Locale.ROOT).contains("<td")) {
-                headers = List.copyOf(cells);
-            } else if (rawRow.toLowerCase(Locale.ROOT).contains("<td")) {
-                rows.add(List.copyOf(cells));
+            if (!headers.isEmpty() || !rows.isEmpty()) {
+                tables.add(new HtmlTable(headers, List.copyOf(rows)));
             }
         }
-        return new HtmlTable(headers, List.copyOf(rows));
+        return List.copyOf(tables);
     }
 
     static String stripTagsAndDecode(String fragment) {

@@ -234,4 +234,62 @@ class EgnosGscAndWaasParserTest {
         assertTrue(waasShell.htmlShellDetected());
         assertTrue(waasShell.updatesByPrn().isEmpty());
     }
+
+    @Test
+    void rejectsLayoutNavigationTablesAsNoticesAndRejectsDecimalLongitudesAsPrn() {
+        String shellWithLayoutTable = """
+                <!DOCTYPE html>
+                <html>
+                <body>
+                  <table class="nav-layout">
+                    <tr><th>Section</th><th>Link</th></tr>
+                    <tr><td>Home</td><td>EGNOS Portal</td></tr>
+                    <tr><td>Login</td><td>Sign in to view notices</td></tr>
+                  </table>
+                  <div id="app">Loading...</div>
+                </body>
+                </html>
+                """;
+        ParseNoticeResult shellRes = EgnosGscParser.parseNotices(
+                shellWithLayoutTable, "https://egnos.gsc-europa.eu/documents/service-notices", FETCHED_AT);
+        assertTrue(shellRes.htmlShellDetected(),
+                "HTML portal shell with generic 2-column layout table must trigger htmlShellDetected");
+        assertTrue(shellRes.notices().isEmpty(),
+                "Generic 2-column layout table must not produce bogus notices");
+
+        String shellWithHeaderlessTable = """
+                <html>
+                <body>
+                  <table>
+                    <tr><td>Navigation</td><td>Service Centre</td></tr>
+                  </table>
+                </body>
+                </html>
+                """;
+        ParseNoticeResult headerlessRes = EgnosGscParser.parseNotices(
+                shellWithHeaderlessTable, "https://egnos.gsc-europa.eu/documents/service-notices", FETCHED_AT);
+        assertTrue(headerlessRes.htmlShellDetected());
+        assertTrue(headerlessRes.notices().isEmpty());
+
+        String waasWithEmptyPrnAndLonInCol1 = """
+                <html>
+                <body>
+                  <table>
+                    <tr><th>GEO</th><th>Orbit Location</th><th>PRN</th><th>Status</th></tr>
+                    <tr><td>Unknown GEO</td><td>129.0W</td><td></td><td>Operational</td></tr>
+                    <tr><td>Unknown GEO 2</td><td>133.5W</td><td>N/A</td><td>Operational</td></tr>
+                    <tr><td>Galaxy 30</td><td>125.0W</td><td>135</td><td>Operational</td></tr>
+                  </table>
+                </body>
+                </html>
+                """;
+        ParseStatusResult waasRes = FaaWaasStatusParser.parseSatelliteStatus(waasWithEmptyPrnAndLonInCol1, FETCHED_AT);
+        assertFalse(waasRes.htmlShellDetected());
+        assertFalse(waasRes.updatesByPrn().containsKey(129),
+                "Orbit longitude 129.0W must not be misread as PRN 129");
+        assertFalse(waasRes.updatesByPrn().containsKey(133),
+                "Orbit longitude 133.5W must not be misread as PRN 133");
+        assertEquals(1, waasRes.updatesByPrn().size());
+        assertEquals(SbasGeoStatus.OPERATIONAL, waasRes.updatesByPrn().get(135).status());
+    }
 }
