@@ -557,7 +557,10 @@ public class SbasDataClient {
         return response.body() != null ? response.body() : new byte[0];
     }
 
-    static Map<Integer, TleEntry> parseSbasTles(String body, String sourceLabel) throws IOException {
+    /**
+     * Parses CelesTrak OMM CSV or 3-line TLE text into SBAS GEO {@link TleEntry} records keyed by PRN.
+     */
+    public static Map<Integer, TleEntry> parseSbasTles(String body, String sourceLabel) throws IOException {
         if (body == null || body.isBlank()) {
             return Map.of();
         }
@@ -582,7 +585,7 @@ public class SbasDataClient {
                 continue;
             }
             Integer prn = resolvePrnFromTle(tle);
-            if (prn == null) {
+            if (prn == null || SbasSystem.fromPrn(prn).isEmpty()) {
                 continue;
             }
             int noradInt = PayloadTleMatcher.extractNoradId(tle);

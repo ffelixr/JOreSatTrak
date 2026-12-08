@@ -1,7 +1,6 @@
 package jsattrak.awareness.gnss.sbas;
 
 import java.io.IOException;
-import java.io.StringReader;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,9 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,8 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.swing.SwingUtilities;
 import jsattrak.awareness.AwarenessFeed;
 import jsattrak.awareness.config.AwarenessSettings;
@@ -71,9 +66,6 @@ import jsattrak.awareness.gnss.sbas.net.ParseNoticeResult;
 import jsattrak.awareness.gnss.sbas.net.ParseStatusResult;
 import jsattrak.awareness.gnss.sbas.net.SbasDataClient;
 import jsattrak.awareness.gnss.sbas.net.SbasDiskCache;
-import jsattrak.awareness.tle.PayloadTleMatcher;
-import jsattrak.utilities.OmmDataLoader;
-import jsattrak.utilities.TLE;
 
 /**
  * Central Layer-5 coordinator ({@link AwarenessFeed}) for global 5-system SBAS awareness (EGNOS,
@@ -93,9 +85,6 @@ public class GnssSbasService implements AwarenessFeed {
     private static final long MILLIS_PER_DAY = 86_400_000L;
     private static final String SYSTEM_ALL_PERSISTED = "ALL";
     private static final double DEFAULT_GEO_ALT_METERS = 35_786_000.0;
-    private static final Pattern EXPLICIT_PRN_PATTERN =
-            Pattern.compile("\\b(?:PRN\\s*[-:]?\\s*|S)(1[2-5]\\d)\\b", Pattern.CASE_INSENSITIVE);
-    private static final Map<String, Integer> NAME_TO_PRN = buildNameToPrnMap();
 
     private record DerivedState(
             long activeEpochMillis,
@@ -155,7 +144,6 @@ public class GnssSbasService implements AwarenessFeed {
     private final Path sbasTleFallbackPath;
     private final SbasCatalogSeed catalogSeed;
     private final Map<Integer, SbasGeoSatellite> seedGeosByPrn;
-    private final Map<Integer, Integer> noradToPrnMap;
 
     private final CopyOnWriteArrayList<SbasListener> listeners = new CopyOnWriteArrayList<>();
     private final Object lifecycleLock = new Object();
@@ -324,7 +312,6 @@ public class GnssSbasService implements AwarenessFeed {
 
         this.catalogSeed = SbasCatalogSeed.loadDefault();
         this.seedGeosByPrn = indexSeedGeos(this.catalogSeed);
-        this.noradToPrnMap = buildNoradToPrnMap(this.catalogSeed);
 
         long now = this.clock.millis();
         this.activeEpochMillis = now;
@@ -698,6 +685,7 @@ public class GnssSbasService implements AwarenessFeed {
             activateTrainingScenario(target);
             return;
         }
+        fileLoadGeneration.incrementAndGet();
         AnalyticsTaskSpec task;
         synchronized (stateLock) {
             if (this.integrityMode == mode && this.activeTrainingBundle == null) {
@@ -1036,6 +1024,7 @@ public class GnssSbasService implements AwarenessFeed {
             clearTrainingScenario();
             return;
         }
+        final long fileGen = fileLoadGeneration.incrementAndGet();
         long anchorMillis;
         synchronized (stateLock) {
             anchorMillis = this.activeEpochMillis;
@@ -1050,6 +1039,9 @@ public class GnssSbasService implements AwarenessFeed {
 
         AnalyticsTaskSpec task;
         synchronized (stateLock) {
+            if (shutdown || fileGen != fileLoadGeneration.get()) {
+                return;
+            }
             if (this.integrityMode != SbasIntegrityMode.TRAINING_SCENARIO) {
                 this.preTrainingIntegrityMode = this.integrityMode;
                 this.preTrainingSystem = this.selectedSystem;
@@ -1070,6 +1062,7 @@ public class GnssSbasService implements AwarenessFeed {
     }
 
     public void clearTrainingScenario() {
+        fileLoadGeneration.incrementAndGet();
         AnalyticsTaskSpec task;
         synchronized (stateLock) {
             if (this.integrityMode != SbasIntegrityMode.TRAINING_SCENARIO && this.activeTrainingBundle == null) {
@@ -1255,8 +1248,10 @@ public class GnssSbasService implements AwarenessFeed {
         synchronized (stateLock) {
             spec = rebuildDerivedStateLocked();
             if (spec == null) {
-                spec = createAnalyticsSpecLocked(
-                        analyticsGeneration.incrementAndGet(), this.currentAnalyticsKeyFromStateLocked());
+                AnalyticsKey key = currentAnalyticsKeyFromStateLocked();
+                long gen = analyticsGeneration.incrementAndGet();
+                this.pendingAnalyticsKey = key;
+                spec = createAnalyticsSpecLocked(gen, key);
             }
         }
         executeAnalyticsTask(spec, false);
@@ -1297,9 +1292,21 @@ public class GnssSbasService implements AwarenessFeed {
             this.integrityMode = mode;
         }
 
-        GnssObserverPosition observer = training
-                ? activeTrainingBundle.observer()
-                : geometryService.getObserver();
+        GnssObserverPosition observer;
+        if (training) {
+            observer = activeTrainingBundle.observer();
+        } else if (mode == SbasIntegrityMode.NMEA_RECEIVER
+                && activeNmeaLog != null
+                && Double.isFinite(activeNmeaLog.latDeg())
+                && Double.isFinite(activeNmeaLog.lonDeg())) {
+            observer = new GnssObserverPosition(
+                    "NMEA Receiver",
+                    activeNmeaLog.latDeg(),
+                    activeNmeaLog.lonDeg(),
+                    Double.isFinite(activeNmeaLog.altMeters()) ? activeNmeaLog.altMeters() : 0.0);
+        } else {
+            observer = geometryService.getObserver();
+        }
 
         Map<Integer, SbasCorrectionSnapshot> modeSnapshots;
         boolean localEmsActive = false;
@@ -1393,22 +1400,26 @@ public class GnssSbasService implements AwarenessFeed {
             timeline = this.cachedTimeline24h;
             grid = this.cachedAvailabilityGrid;
         } else {
-            // Preserve existing timeline/grid only when merely moving along the same mode/system/corrections
-            // within the same analytics configuration; on mode/system/corrections/training switches, clear
-            // immediately so stale analytics from another mode never leak.
+            // Preserve existing timeline/grid only when merely moving in time or refreshing Layer-2
+            // orbits within the exact same profile, mask, illustrative setting, mode, system, observer,
+            // corrections, and storm level; otherwise clear immediately so stale analytics never leak.
             boolean compatiblePrevious = this.completedAnalyticsKey != null
                     && this.completedAnalyticsKey.mode() == nextKey.mode()
                     && this.completedAnalyticsKey.selectedSystem() == nextKey.selectedSystem()
+                    && this.completedAnalyticsKey.profile() == nextKey.profile()
                     && Objects.equals(this.completedAnalyticsKey.corrections(), nextKey.corrections())
                     && Objects.equals(this.completedAnalyticsKey.trainingScenarioId(), nextKey.trainingScenarioId())
                     && Objects.equals(this.completedAnalyticsKey.observer(), nextKey.observer())
-                    && this.completedAnalyticsKey.stormLevel() == nextKey.stormLevel();
+                    && this.completedAnalyticsKey.stormLevel() == nextKey.stormLevel()
+                    && Double.compare(this.completedAnalyticsKey.elevMaskDeg(), nextKey.elevMaskDeg()) == 0
+                    && this.completedAnalyticsKey.useIllustrativeSky() == nextKey.useIllustrativeSky();
             if (compatiblePrevious) {
                 timeline = this.cachedTimeline24h;
                 grid = this.cachedAvailabilityGrid;
             } else {
                 this.cachedTimeline24h = List.of();
                 this.cachedAvailabilityGrid = null;
+                this.completedAnalyticsKey = null;
             }
             if (!Objects.equals(nextKey, this.pendingAnalyticsKey)) {
                 this.pendingAnalyticsKey = nextKey;
@@ -1731,6 +1742,7 @@ public class GnssSbasService implements AwarenessFeed {
             SbasProtectionLevelSolution solution,
             DisturbanceLevel stormLevel) {
         String geoLabel = resolveGeoOrbitSourceLabelLocked(training);
+        boolean geoCached = !training && isGeoFromCacheLocked();
 
         if (training && activeTrainingBundle != null) {
             int[] crcCounts = sumCrcFrames(modeSnapshots);
@@ -1751,15 +1763,20 @@ public class GnssSbasService implements AwarenessFeed {
         if (mode == SbasIntegrityMode.NMEA_RECEIVER) {
             String corrLabel = (nmeaLog != null && !nmeaLog.sourceName().isBlank())
                     ? nmeaLog.sourceName() : "None";
+            boolean opsActive = !liveOperatorUpdates.isEmpty() || !cachedOperatorUpdates.isEmpty();
+            String opLabel = opsActive
+                    ? ("NMEA Receiver Log + " + resolveOperatorStatusLabelLocked(false))
+                    : "NMEA Receiver Log";
+            boolean opsCached = isOperatorStatusFromCacheLocked(false);
             return new SbasProvenance(
                     geoLabel,
-                    "NMEA Receiver Log",
+                    opLabel,
                     SbasIntegrityMode.NMEA_RECEIVER.displayName(),
                     corrLabel,
                     skySourceLabel,
                     "None",
                     epochMillis,
-                    false,
+                    geoCached || opsCached,
                     false,
                     0,
                     0);
@@ -1769,7 +1786,7 @@ public class GnssSbasService implements AwarenessFeed {
             int[] crcCounts = sumCrcFrames(modeSnapshots);
             String opLabel = localEmsActive
                     ? "Local EMS File"
-                    : (modeSnapshots.isEmpty() ? "None" : resolveOperatorStatusLabelLocked());
+                    : resolveOperatorStatusLabelLocked(true);
             String engineLabel = (localEmsActive || modeSnapshots.isEmpty())
                     ? SbasIntegrityMode.EMS_DECODED.displayName()
                     : "EMS Archive (DO-229)";
@@ -1781,8 +1798,7 @@ public class GnssSbasService implements AwarenessFeed {
             } else {
                 corrLabel = "None (no EMS loaded)";
             }
-            boolean isCached = !localEmsActive && !modeSnapshots.isEmpty()
-                    && (isGeoFromCacheLocked() || isOperatorStatusFromCacheLocked());
+            boolean isCached = geoCached || (!localEmsActive && isOperatorStatusFromCacheLocked(true));
             return new SbasProvenance(
                     geoLabel,
                     opLabel,
@@ -1802,8 +1818,8 @@ public class GnssSbasService implements AwarenessFeed {
         String ionoLabel = (stormSteps > 0 && solution != null && solution.stormCoupled())
                 ? ("Layer 4 " + stormLevel.getDisplayName() + " (+" + stormSteps + " GIVEI)")
                 : "None";
-        String opLabel = resolveOperatorStatusLabelLocked();
-        boolean isCached = isGeoFromCacheLocked() || isOperatorStatusFromCacheLocked();
+        String opLabel = resolveOperatorStatusLabelLocked(true);
+        boolean isCached = geoCached || isOperatorStatusFromCacheLocked(true);
         return new SbasProvenance(
                 geoLabel,
                 opLabel,
@@ -1862,27 +1878,35 @@ public class GnssSbasService implements AwarenessFeed {
         return liveTles.isEmpty() && !cachedTles.isEmpty();
     }
 
-    private String resolveOperatorStatusLabelLocked() {
-        if (!liveOperatorUpdates.isEmpty() || liveNotices != null) {
-            if (!statusFromCache && !noticesFromCache) {
-                return !liveStatusSourceLabel.isBlank() ? liveStatusSourceLabel : "Live EGNOS/WAAS Status";
-            }
-            if (!liveStatusSourceLabel.isBlank()) {
-                return liveStatusSourceLabel + " + Cache";
-            }
-            return "Cached Operator Status";
+    private String resolveOperatorStatusLabelLocked(boolean includeNotices) {
+        boolean hasLiveOps = !liveOperatorUpdates.isEmpty() && !statusFromCache;
+        boolean hasCachedOps = (!liveOperatorUpdates.isEmpty() && statusFromCache)
+                || (liveOperatorUpdates.isEmpty() && !cachedOperatorUpdates.isEmpty());
+        boolean hasLiveNotices = includeNotices && liveNotices != null && !noticesFromCache;
+        boolean hasCachedNotices = includeNotices && ((liveNotices != null && noticesFromCache)
+                || (liveNotices == null && cachedNotices != null));
+
+        boolean anyLive = hasLiveOps || hasLiveNotices;
+        boolean anyCached = hasCachedOps || hasCachedNotices;
+
+        if (anyLive && anyCached) {
+            return !liveStatusSourceLabel.isBlank() ? liveStatusSourceLabel + " + Cache" : "Live + Cached Status";
         }
-        if (!cachedOperatorUpdates.isEmpty() || cachedNotices != null) {
+        if (anyLive) {
+            return !liveStatusSourceLabel.isBlank() ? liveStatusSourceLabel : "Live EGNOS/WAAS Status";
+        }
+        if (anyCached) {
             return "Cached Operator Status";
         }
         return "Offline Seed";
     }
 
-    private boolean isOperatorStatusFromCacheLocked() {
-        if (!liveOperatorUpdates.isEmpty() || liveNotices != null) {
-            return statusFromCache || noticesFromCache;
-        }
-        return !cachedOperatorUpdates.isEmpty() || cachedNotices != null;
+    private boolean isOperatorStatusFromCacheLocked(boolean includeNotices) {
+        boolean hasCachedOps = (!liveOperatorUpdates.isEmpty() && statusFromCache)
+                || (liveOperatorUpdates.isEmpty() && !cachedOperatorUpdates.isEmpty());
+        boolean hasCachedNotices = includeNotices && ((liveNotices != null && noticesFromCache)
+                || (liveNotices == null && cachedNotices != null));
+        return hasCachedOps || hasCachedNotices;
     }
 
     private static SbasCorrectionSnapshot selectActiveSnapshot(
@@ -2181,7 +2205,8 @@ public class GnssSbasService implements AwarenessFeed {
         }
         try {
             String content = Files.readString(sbasTleFallbackPath, StandardCharsets.UTF_8);
-            Map<Integer, SbasDataClient.TleEntry> parsed = parseSbasTles(content, "Bundled SBAS TLE (sbas.txt)");
+            Map<Integer, SbasDataClient.TleEntry> parsed =
+                    SbasDataClient.parseSbasTles(content, "Bundled SBAS TLE (sbas.txt)");
             if (!parsed.isEmpty()) {
                 synchronized (stateLock) {
                     this.bundledTles = parsed;
@@ -2201,7 +2226,7 @@ public class GnssSbasService implements AwarenessFeed {
             if (tleEntry.isPresent()) {
                 try {
                     Map<Integer, SbasDataClient.TleEntry> parsed =
-                            parseSbasTles(tleEntry.get().data(), "Cached SBAS TLEs");
+                            SbasDataClient.parseSbasTles(tleEntry.get().data(), "Cached SBAS TLEs");
                     if (!parsed.isEmpty()) {
                         this.cachedTles = parsed;
                         this.tlesFromCache = true;
@@ -2251,115 +2276,11 @@ public class GnssSbasService implements AwarenessFeed {
         }
     }
 
-    private Map<Integer, SbasDataClient.TleEntry> parseSbasTles(String body, String sourceLabel) throws IOException {
-        if (body == null || body.isBlank()) {
-            return Map.of();
-        }
-        String cleaned = (!body.isEmpty() && body.charAt(0) == '\uFEFF') ? body.substring(1) : body;
-        String firstLine = firstNonEmptyLine(cleaned);
-        List<TLE> rawTles;
-        if (isOmmCsvHeader(firstLine)) {
-            try {
-                rawTles = OmmDataLoader.parseOmmCsv(new StringReader(cleaned));
-            } catch (IOException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IOException("Failed to parse SBAS OMM CSV: " + e.getMessage(), e);
-            }
-        } else {
-            rawTles = PayloadTleMatcher.parseThreeLineTles(cleaned);
-        }
-
-        Map<Integer, SbasDataClient.TleEntry> byPrn = new TreeMap<>();
-        for (TLE tle : rawTles) {
-            if (tle == null) {
-                continue;
-            }
-            Integer prn = resolvePrnFromTle(tle);
-            if (prn == null || SbasSystem.fromPrn(prn).isEmpty()) {
-                continue;
-            }
-            int noradInt = PayloadTleMatcher.extractNoradId(tle);
-            String noradId = noradInt > 0 ? Integer.toString(noradInt) : "";
-            String name = tle.getSatName() != null ? tle.getSatName().trim() : ("PRN " + prn);
-            byPrn.putIfAbsent(prn, new SbasDataClient.TleEntry(
-                    prn,
-                    SbasSystem.fromPrn(prn).orElse(null),
-                    noradId,
-                    name,
-                    tle,
-                    sourceLabel));
-        }
-        return Map.copyOf(byPrn);
-    }
-
-    private Integer resolvePrnFromTle(TLE tle) {
-        String name = tle.getSatName() != null ? tle.getSatName() : "";
-        Matcher m = EXPLICIT_PRN_PATTERN.matcher(name);
-        if (m.find()) {
-            int prn = Integer.parseInt(m.group(1));
-            if (SbasSystem.fromPrn(prn).isPresent()) {
-                return prn;
-            }
-        }
-        int norad = PayloadTleMatcher.extractNoradId(tle);
-        if (norad > 0 && noradToPrnMap.containsKey(norad)) {
-            return noradToPrnMap.get(norad);
-        }
-        String upper = name.toUpperCase(Locale.ROOT);
-        for (Map.Entry<String, Integer> entry : NAME_TO_PRN.entrySet()) {
-            if (upper.contains(entry.getKey())) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    private static Map<String, Integer> buildNameToPrnMap() {
-        Map<String, Integer> map = new LinkedHashMap<>();
-        map.put("EUTELSAT 5 WEST B", 121);
-        map.put("ASTRA 5B", 123);
-        map.put("SES-5", 136);
-        map.put("SES 5", 136);
-        map.put("EUTELSAT 117 WEST B", 131);
-        map.put("SES-15", 133);
-        map.put("SES 15", 133);
-        map.put("GALAXY 30", 135);
-        map.put("ANIK F1R", 138);
-        map.put("QZS-3", 129);
-        map.put("MICHIBIKI-3", 129);
-        map.put("GSAT-8", 127);
-        map.put("GSAT-10", 128);
-        map.put("GSAT-15", 139);
-        map.put("LUCH 5B", 125);
-        map.put("LUCH 5A", 140);
-        map.put("LUCH 5V", 141);
-        return Map.copyOf(map);
-    }
-
     private static Map<Integer, SbasGeoSatellite> indexSeedGeos(SbasCatalogSeed seed) {
         Map<Integer, SbasGeoSatellite> map = new TreeMap<>();
         for (SbasGeoSatellite geo : seed.getSeedGeos()) {
             map.putIfAbsent(geo.prn(), geo);
         }
-        return Map.copyOf(map);
-    }
-
-    private static Map<Integer, Integer> buildNoradToPrnMap(SbasCatalogSeed seed) {
-        Map<Integer, Integer> map = new LinkedHashMap<>();
-        for (SbasGeoSatellite geo : seed.getSeedGeos()) {
-            if (geo.noradId() != null && !geo.noradId().isBlank()) {
-                try {
-                    map.put(Integer.parseInt(geo.noradId().trim()), geo.prn());
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        map.putIfAbsent(24307, 120); // INMARSAT 3-F2
-        map.putIfAbsent(26863, 124); // ARTEMIS
-        map.putIfAbsent(28899, 126); // INMARSAT 4-F2
-        map.putIfAbsent(28868, 138); // ANIK F1R
-        map.putIfAbsent(28937, 137); // MTSAT-2
         return Map.copyOf(map);
     }
 
@@ -2545,25 +2466,6 @@ public class GnssSbasService implements AwarenessFeed {
             }
             return workerPool;
         }
-    }
-
-    private static boolean isOmmCsvHeader(String line) {
-        if (line == null || line.isEmpty()) {
-            return false;
-        }
-        String upper = line.toUpperCase(Locale.ROOT);
-        return upper.startsWith("OBJECT_NAME,")
-                || (upper.contains("OBJECT_NAME") && upper.contains("NORAD_CAT_ID") && upper.contains(","));
-    }
-
-    private static String firstNonEmptyLine(String text) {
-        for (String line : text.split("\\R")) {
-            String trimmed = line.trim();
-            if (!trimmed.isEmpty()) {
-                return trimmed;
-            }
-        }
-        return "";
     }
 
     private static double clampOpacity(double opacity) {

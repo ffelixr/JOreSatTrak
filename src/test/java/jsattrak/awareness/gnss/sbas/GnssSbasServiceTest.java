@@ -382,7 +382,7 @@ class GnssSbasServiceTest {
         try {
             String nmea = String.join("\n",
                     NmeaReceiverIntegrityParser.appendChecksum(
-                            "GNGGA,120000.00,4025.0080,N,00342.2280,W,2,10,0.8,650.0,M,51.2,M,2.0,0123"),
+                            "GNGGA,120000.00,4333.6420,N,00128.8540,E,2,10,0.8,150.0,M,51.2,M,2.0,0123"),
                     NmeaReceiverIntegrityParser.appendChecksum(
                             "GPGSA,A,3,01,03,07,11,16,19,22,29,31,32,,,1.4,0.8,1.1,1"),
                     NmeaReceiverIntegrityParser.appendChecksum(
@@ -390,7 +390,7 @@ class GnssSbasServiceTest {
                     NmeaReceiverIntegrityParser.appendChecksum(
                             "GPGBS,120000.00,0.8,0.9,1.5,00,0.0,0.0,0.0"))
                     + "\n";
-            Path nmeaPath = tmpDir.resolve("madrid-egnos.nmea");
+            Path nmeaPath = tmpDir.resolve("toulouse-egnos.nmea");
             Files.writeString(nmeaPath, nmea, StandardCharsets.UTF_8);
 
             service.loadNmeaLogFile(nmeaPath);
@@ -411,6 +411,9 @@ class GnssSbasServiceTest {
             SbasProtectionLevelSolution sol = service.getCurrentProtectionSolution();
             assertTrue(sol.available());
             assertEquals(SbasIntegrityMode.NMEA_RECEIVER, sol.mode());
+            assertEquals(43.5607, service.getActiveObserver().latDeg(), 1e-4);
+            assertEquals(1.4809, service.getActiveObserver().lonDeg(), 1e-4);
+            assertEquals(service.getActiveObserver(), sol.observer());
             assertEquals(6.0 * Math.hypot(0.8, 0.9), sol.hplMeters(), 1e-6);
             assertEquals(5.33 * 1.5, sol.vplMeters(), 1e-6);
             assertTrue(sol.isProfileSatisfied(SbasAlertLimitProfile.LPV_200));
@@ -564,6 +567,11 @@ class GnssSbasServiceTest {
                         + "\"title\":\"Cached EGNOS Advisory\",\"severity\":\"WARNING\","
                         + "\"publishedEpochMillis\":" + (FIXED_NOW - 30_000L) + "}]}",
                 FIXED_NOW - 30_000L);
+        diskCache.putString(SbasDiskCache.KEY_EGNOS_STATUS,
+                "{\"updates\":[{\"prn\":123,\"system\":\"EGNOS\",\"status\":\"DEGRADED\","
+                        + "\"statusDetail\":\"Cached Degraded\",\"sourceName\":\"EGNOS GSC\","
+                        + "\"fetchedAtMillis\":" + (FIXED_NOW - 30_000L) + "}]}",
+                FIXED_NOW - 30_000L);
 
         // Pass null awarenessService (resolved via geometryService) and null ionosphereService
         GnssSbasService service = new GnssSbasService(
@@ -593,6 +601,18 @@ class GnssSbasServiceTest {
             service.setIntegrityMode(SbasIntegrityMode.EMS_DECODED);
             assertFalse(service.getCurrentProtectionSolution().available());
             assertEquals("EMS File (DO-229)", service.getCurrentProvenance().integrityEngineLabel());
+            assertTrue(service.getCurrentProvenance().cached());
+            assertEquals("Cached Operator Status", service.getCurrentProvenance().operatorStatusSourceLabel());
+
+            // NMEA_RECEIVER mode with cached GEO TLEs & cached operator updates reflects cached provenance
+            String nmeaBytes = NmeaReceiverIntegrityParser.appendChecksum(
+                    "GNGGA,120000.00,4025.0080,N,00342.2280,W,2,9,0.9,650.0,M,51.2,M,2.0,0123")
+                    + "\n"
+                    + NmeaReceiverIntegrityParser.appendChecksum(
+                    "GPGST,120000.00,1.2,1.1,0.7,15.0,0.8,0.9,1.5") + "\n";
+            service.loadNmeaBytes(nmeaBytes.getBytes(StandardCharsets.UTF_8), "cached-geo.nmea", "Local NMEA: cached-geo.nmea");
+            assertTrue(service.getCurrentProvenance().cached());
+            assertTrue(service.getCurrentProvenance().operatorStatusSourceLabel().contains("Cached Operator Status"));
 
             // Load an MT 0-only EMS payload -> GEO marked mt0TestMode and solution unavailable with MT 0 reason
             String mt0Only = emsLine(123, "26 12 07 12 00 00", 0, new byte[27]);
@@ -623,6 +643,127 @@ class GnssSbasServiceTest {
             updated.setGnssFeedEnabled(false);
             service.applySettingsSnapshotWithoutSaving(updated);
             assertFalse(service.isRefreshing());
+        } finally {
+            service.shutdown();
+            geometry.shutdown();
+            awareness.shutdown();
+        }
+    }
+
+    @Test
+    void rapidModeToggleRevertProfileInvalidationAndAsyncFileCancel(@TempDir Path tmpDir) throws Exception {
+        JSatTrak.initOrekitData();
+
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness-settings.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        settings.setGnssFeedEnabled(true);
+        settings.setGnssObserverLatDeg(40.4168);
+        settings.setGnssObserverLonDeg(-3.7038);
+        settings.setGnssObserverAltMeters(650.0);
+        store.save(settings);
+
+        GnssAwarenessService awareness = createAwarenessWithBundledGps(tmpDir, settings);
+        GnssGeometryService geometry = new GnssGeometryService(awareness, store);
+        SbasDiskCache diskCache = new SbasDiskCache(tmpDir.resolve("sbas-cache"));
+        GnssSbasService service = new GnssSbasService(
+                awareness,
+                geometry,
+                null,
+                store,
+                new SbasDataClient(java.net.http.HttpClient.newHttpClient(), java.time.Duration.ofSeconds(2), diskCache),
+                diskCache,
+                Clock.fixed(Instant.ofEpochMilli(FIXED_NOW), ZoneOffset.UTC),
+                BUNDLED_SBAS_TLES);
+
+        CountDownLatch initialReady = new CountDownLatch(1);
+        CountDownLatch revertedReady = new CountDownLatch(1);
+        CountDownLatch catIReady = new CountDownLatch(1);
+        CountDownLatch mask25Ready = new CountDownLatch(1);
+        AtomicBoolean checkRevert = new AtomicBoolean(false);
+        AtomicBoolean checkCatI = new AtomicBoolean(false);
+        AtomicBoolean checkMask25 = new AtomicBoolean(false);
+
+        service.addListener(new SbasListener() {
+            @Override
+            public void onSbasDataChanged() {
+                SbasAvailabilityGrid g = service.getAvailabilityGrid();
+                List<SbasTimelineSample> tl = service.get24hTimeline();
+                if (g == null || tl.isEmpty()) {
+                    return;
+                }
+                if (g.getMode() == SbasIntegrityMode.NOMINAL_SDD
+                        && g.getProfile() == SbasAlertLimitProfile.LPV_200) {
+                    initialReady.countDown();
+                }
+                if (checkRevert.get()
+                        && !service.getCurrentProvenance().trainingScenario()
+                        && g.getMode() == SbasIntegrityMode.NOMINAL_SDD) {
+                    revertedReady.countDown();
+                }
+                if (checkCatI.get() && g.getProfile() == SbasAlertLimitProfile.CAT_I) {
+                    catIReady.countDown();
+                }
+                if (checkMask25.get() && Math.abs(g.getElevationMaskDeg() - 25.0) < 1e-6) {
+                    mask25Ready.countDown();
+                }
+            }
+        });
+
+        try {
+            assertTrue(initialReady.await(8, TimeUnit.SECONDS),
+                    "Initial NOMINAL_SDD analytics should finish");
+            assertEquals(145, service.get24hTimeline().size());
+            assertNotNull(service.getAvailabilityGrid());
+
+            // 1. Critical #1: Toggle training ON then immediately revert while training analytics are in flight
+            checkRevert.set(true);
+            service.activateTrainingScenario(SbasTrainingScenarios.ScenarioId.EGNOS_STORM_DEGRADED);
+            service.clearTrainingScenario();
+
+            assertTrue(revertedReady.await(8, TimeUnit.SECONDS),
+                    "Reverting back to NOMINAL_SDD during in-flight training analytics must recompute and commit timeline/grid");
+            assertFalse(service.getCurrentProvenance().trainingScenario());
+            assertEquals(145, service.get24hTimeline().size());
+            SbasAvailabilityGrid revertedGrid = service.getAvailabilityGrid();
+            assertNotNull(revertedGrid);
+            assertEquals(SbasIntegrityMode.NOMINAL_SDD, revertedGrid.getMode());
+            assertTrue(revertedGrid.isAvailableAt(40.42, -3.70));
+
+            // 2. Important #4: Changing alert profile immediately clears stale LPV_200 analytics and recomputes CAT_I
+            checkCatI.set(true);
+            service.setAlertLimitProfile(SbasAlertLimitProfile.CAT_I);
+            SbasAvailabilityGrid immediateCatIGrid = service.getAvailabilityGrid();
+            assertTrue(immediateCatIGrid == null || immediateCatIGrid.getProfile() == SbasAlertLimitProfile.CAT_I,
+                    "Prior LPV_200 grid must not linger after switching to CAT_I");
+            assertTrue(catIReady.await(8, TimeUnit.SECONDS), "CAT_I analytics should recompute asynchronously");
+            assertEquals(SbasAlertLimitProfile.CAT_I, service.getAvailabilityGrid().getProfile());
+            assertEquals(145, service.get24hTimeline().size());
+
+            // Changing elevation mask immediately clears stale analytics and recomputes for 25 deg
+            checkMask25.set(true);
+            service.setElevationMaskDeg(25.0);
+            SbasAvailabilityGrid immediateMaskGrid = service.getAvailabilityGrid();
+            assertTrue(immediateMaskGrid == null || Math.abs(immediateMaskGrid.getElevationMaskDeg() - 25.0) < 1e-6,
+                    "Prior 5 deg grid must not linger after changing elevation mask to 25 deg");
+            assertTrue(mask25Ready.await(8, TimeUnit.SECONDS), "25 deg mask analytics should recompute");
+            assertEquals(25.0, service.getAvailabilityGrid().getElevationMaskDeg(), 1e-6);
+
+            // 3. Important #2: Explicit mode switch cancels an in-flight async file import via fileLoadGeneration
+            String singleDayEms = buildNominalEuropeEmsAllGps();
+            StringBuilder largeEms = new StringBuilder(singleDayEms.length() * 150);
+            for (int i = 0; i < 150; i++) {
+                largeEms.append(singleDayEms);
+            }
+            Path largeEmsPath = tmpDir.resolve("large-async-cancel.ems");
+            Files.writeString(largeEmsPath, largeEms.toString(), StandardCharsets.UTF_8);
+
+            service.loadEmsFileAsync(largeEmsPath);
+            service.activateTrainingScenario(SbasTrainingScenarios.ScenarioId.EGNOS_NOMINAL_EUROPE);
+            Thread.sleep(250);
+            assertEquals(SbasIntegrityMode.TRAINING_SCENARIO, service.getIntegrityMode(),
+                    "Explicit mode switch must cancel in-flight async EMS file import");
+            assertTrue(service.getCurrentProvenance().trainingScenario());
         } finally {
             service.shutdown();
             geometry.shutdown();
