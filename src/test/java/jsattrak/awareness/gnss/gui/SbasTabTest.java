@@ -352,6 +352,57 @@ class SbasTabTest {
         }
     }
 
+    @Test
+    void learnPanelCardsTrackViewportWidthAndWrapInsideConstrainedViewport() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            SbasLearnPanel learnPanel = new SbasLearnPanel(id -> {});
+            javax.swing.JScrollPane scroll = learnPanel.getCardsScrollPane();
+            assertNotNull(scroll);
+            assertEquals(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER,
+                    scroll.getHorizontalScrollBarPolicy());
+
+            java.awt.Component view = scroll.getViewport().getView();
+            assertInstanceOf(javax.swing.Scrollable.class, view);
+            javax.swing.Scrollable scrollable = (javax.swing.Scrollable) view;
+            assertTrue(scrollable.getScrollableTracksViewportWidth(),
+                    "Learn cards container must track viewport width for text wrapping");
+            assertFalse(scrollable.getScrollableTracksViewportHeight(),
+                    "Learn cards container must scroll vertically");
+            assertTrue(scrollable.getScrollableUnitIncrement(new java.awt.Rectangle(0, 0, 360, 200),
+                    javax.swing.SwingConstants.VERTICAL, 1) > 0);
+            assertTrue(scrollable.getScrollableBlockIncrement(new java.awt.Rectangle(0, 0, 360, 200),
+                    javax.swing.SwingConstants.VERTICAL, 1) > 0);
+
+            learnPanel.setSize(360, 260);
+            layoutTree(learnPanel);
+            // Second layout pass reflects wrapped JTextArea heights once cards receive viewport width
+            layoutTree(learnPanel);
+
+            int viewportWidth = scroll.getViewport().getWidth();
+            assertTrue(viewportWidth > 0 && viewportWidth <= 360,
+                    "Expected constrained viewport width <= 360, got " + viewportWidth);
+            assertEquals(viewportWidth, view.getWidth(),
+                    "Cards stack width must match constrained viewport width");
+            int cardCount = 0;
+            for (java.awt.Component child : ((java.awt.Container) view).getComponents()) {
+                assertTrue(child.getWidth() <= viewportWidth,
+                        "Card width (" + child.getWidth() + ") must stay bounded to viewport width (" + viewportWidth + ")");
+                if (child instanceof javax.swing.JPanel cardPanel) {
+                    cardCount++;
+                    for (java.awt.Component inner : cardPanel.getComponents()) {
+                        if (inner instanceof javax.swing.JTextArea area) {
+                            assertTrue(area.getWidth() > 0 && area.getWidth() <= viewportWidth,
+                                    "Wrapped card text area width must fit viewport");
+                            assertTrue(area.getHeight() >= 40,
+                                    "Expected multi-line wrapped height for card paragraph, got " + area.getHeight());
+                        }
+                    }
+                }
+            }
+            assertEquals(4, cardCount, "Expected 4 educational cards");
+        });
+    }
+
     private static void layoutTree(java.awt.Container c) {
         c.doLayout();
         for (java.awt.Component child : c.getComponents()) {

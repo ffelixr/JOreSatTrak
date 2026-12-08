@@ -2,9 +2,12 @@ package jsattrak.awareness.gnss.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.LayoutManager2;
+import java.awt.Rectangle;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -16,6 +19,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import jsattrak.awareness.gnss.sbas.io.SbasTrainingScenarios.ScenarioId;
@@ -28,6 +34,7 @@ import jsattrak.awareness.gnss.sbas.io.SbasTrainingScenarios.ScenarioId;
 public class SbasLearnPanel extends JPanel {
 
     private final Map<ScenarioId, JButton> scenarioButtons = new EnumMap<>(ScenarioId.class);
+    private final JScrollPane cardsScrollPane;
 
     public SbasLearnPanel(Consumer<ScenarioId> onActivateScenario) {
         super(new BorderLayout(6, 6));
@@ -52,7 +59,7 @@ public class SbasLearnPanel extends JPanel {
                 onActivateScenario);
         add(actionBar, BorderLayout.NORTH);
 
-        JPanel cardsStack = new JPanel();
+        ScrollableCardsPanel cardsStack = new ScrollableCardsPanel();
         cardsStack.setLayout(new BoxLayout(cardsStack, BoxLayout.Y_AXIS));
         cardsStack.setBorder(new EmptyBorder(4, 4, 6, 4));
 
@@ -85,14 +92,21 @@ public class SbasLearnPanel extends JPanel {
                         + "\u2022 GAGAN (India \u2014 ISRO / AAI): PRNs 127, 128, 132, 139; NPA and APV-I over the Indian subcontinent.\n"
                         + "\u2022 SDCM (Russia \u2014 Roscosmos): PRNs 125, 140, 141; Open Service / Test augmentation over Eurasia.");
 
-        JScrollPane scroll = new JScrollPane(cardsStack);
-        scroll.getVerticalScrollBar().setUnitIncrement(14);
-        scroll.setPreferredSize(new Dimension(360, 260));
-        add(scroll, BorderLayout.CENTER);
+        cardsScrollPane = new JScrollPane(
+                cardsStack,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        cardsScrollPane.getVerticalScrollBar().setUnitIncrement(14);
+        cardsScrollPane.setPreferredSize(new Dimension(360, 260));
+        add(cardsScrollPane, BorderLayout.CENTER);
     }
 
     public JButton getScenarioButton(ScenarioId id) {
         return id != null ? scenarioButtons.get(id) : null;
+    }
+
+    public JScrollPane getCardsScrollPane() {
+        return cardsScrollPane;
     }
 
     private void addScenarioButton(
@@ -113,7 +127,13 @@ public class SbasLearnPanel extends JPanel {
     }
 
     private static void addCard(JPanel parent, String title, String body) {
-        JPanel card = new JPanel(new BorderLayout(2, 4));
+        JPanel card = new JPanel(new BorderLayout(2, 4)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref.height);
+            }
+        };
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(SbasTab.borderColor()),
@@ -137,5 +157,66 @@ public class SbasLearnPanel extends JPanel {
         card.add(area, BorderLayout.CENTER);
         parent.add(card);
         parent.add(Box.createVerticalStrut(6));
+    }
+
+    private static final class ScrollableCardsPanel extends JPanel implements Scrollable {
+
+        @Override
+        public void setBounds(int x, int y, int width, int height) {
+            boolean widthChanged = width != getWidth();
+            super.setBounds(x, y, width, height);
+            if (widthChanged && width > 0) {
+                super.doLayout();
+                for (Component child : getComponents()) {
+                    if (child instanceof Container c) {
+                        c.doLayout();
+                    }
+                }
+                invalidateNestedLayouts();
+                revalidate();
+            }
+        }
+
+        private void invalidateNestedLayouts() {
+            if (getLayout() instanceof LayoutManager2 lm) {
+                lm.invalidateLayout(this);
+            }
+            for (Component child : getComponents()) {
+                if (child instanceof Container c) {
+                    if (c.getLayout() instanceof LayoutManager2 lm) {
+                        lm.invalidateLayout(c);
+                    }
+                    c.invalidate();
+                }
+            }
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            int span = (orientation == SwingConstants.VERTICAL)
+                    ? visibleRect.height
+                    : visibleRect.width;
+            return Math.max(24, span - 16);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }
