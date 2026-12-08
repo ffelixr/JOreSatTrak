@@ -726,6 +726,7 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
         {
             earthPanel.getGnssOverlayRenderer().clear();
             earthPanel.getGnssStationsOverlayRenderer().clearEquirectangular();
+            earthPanel.getSbasOverlayRenderer().clearEquirectangular();
             return;
         }
 
@@ -776,6 +777,21 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
                     simEpochMillis,
                     clipRect,
                     projector);
+            double longSpan = 360.0 / Math.max(1.0, zoomFactor);
+            double latSpan = 180.0 / Math.max(1.0, zoomFactor);
+            double minLon = centerLong - longSpan / 2.0;
+            double maxLon = centerLong + longSpan / 2.0;
+            double minLat = centerLat - latSpan / 2.0;
+            double maxLat = centerLat + latSpan / 2.0;
+            earthPanel.getSbasOverlayRenderer().paintEquirectangularMarkers(
+                    g2,
+                    earthPanel.getGnssSbasService(),
+                    earthPanel.isShowSbasAugmentation(),
+                    clipRect,
+                    minLon,
+                    maxLon,
+                    minLat,
+                    maxLat);
             earthPanel.getGnssDopHeatmapRenderer().paintObserverPin(
                     g2,
                     earthPanel.getGnssGeometryService(),
@@ -793,6 +809,12 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
                     earthPanel.getGnssIonosphereService(),
                     earthPanel.isShowIonosphereHeatmap(),
                     dopLegendVisible,
+                    clipRect);
+            earthPanel.getSbasOverlayRenderer().paintProvenanceLegend(
+                    g2,
+                    earthPanel.getGnssSbasService(),
+                    earthPanel.isShowSbasAugmentation(),
+                    0,
                     clipRect);
         }
         finally
@@ -828,7 +850,9 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
     private void paintHeatmapOverlays(Graphics2D g2, int w, int h)
     {
         if (earthPanel == null
-                || (earthPanel.getGnssGeometryService() == null && earthPanel.getGnssIonosphereService() == null))
+                || (earthPanel.getGnssGeometryService() == null
+                        && earthPanel.getGnssIonosphereService() == null
+                        && earthPanel.getGnssSbasService() == null))
         {
             return;
         }
@@ -865,6 +889,18 @@ public class J2dEarthLabel2 extends JLabel  implements java.io.Serializable
                     earthPanel.getGnssIonosphereService(),
                     earthPanel.isShowIonosphereHeatmap(),
                     simEpochMillis,
+                    mapRect,
+                    minLon,
+                    maxLon,
+                    minLat,
+                    maxLat);
+        }
+        if (earthPanel.getGnssSbasService() != null)
+        {
+            earthPanel.getSbasOverlayRenderer().paintEquirectangularUnderlay(
+                    g2,
+                    earthPanel.getGnssSbasService(),
+                    earthPanel.isShowSbasAugmentation(),
                     mapRect,
                     minLon,
                     maxLon,

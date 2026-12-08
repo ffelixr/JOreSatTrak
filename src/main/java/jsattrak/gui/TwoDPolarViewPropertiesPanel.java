@@ -62,6 +62,7 @@ public class TwoDPolarViewPropertiesPanel extends JPanel implements Serializable
     private JCheckBox showGnssDopHeatmapCheckBox;
     private JCheckBox showGnssStationsCheckBox;
     private JCheckBox showIonosphereHeatmapCheckBox;
+    private JCheckBox showSbasAugmentationCheckBox;
 
     private JPanel bgColorPanel;
     private JPanel discColorPanel;
@@ -200,6 +201,15 @@ public class TwoDPolarViewPropertiesPanel extends JPanel implements Serializable
         gbc.gridy = row;
         gbc.gridwidth = 2;
         leftCol.add(showIonosphereHeatmapCheckBox, gbc);
+        gbc.gridwidth = 1;
+        row++;
+
+        // SBAS Augmentation Overlay
+        showSbasAugmentationCheckBox = new JCheckBox("Show SBAS Augmentation", true);
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.gridwidth = 2;
+        leftCol.add(showSbasAugmentationCheckBox, gbc);
         gbc.gridwidth = 1;
         row++;
 
@@ -510,6 +520,7 @@ public class TwoDPolarViewPropertiesPanel extends JPanel implements Serializable
         showGnssDopHeatmapCheckBox.setSelected(polarPanel.isShowGnssDopHeatmap());
         showGnssStationsCheckBox.setSelected(polarPanel.isShowGnssStations());
         showIonosphereHeatmapCheckBox.setSelected(polarPanel.isShowIonosphereHeatmap());
+        showSbasAugmentationCheckBox.setSelected(polarPanel.isShowSbasAugmentation());
 
         bgColorPanel.setBackground(polarPanel.getBackgroundColor());
         discColorPanel.setBackground(polarPanel.getDiscBackgroundColor());
@@ -583,6 +594,7 @@ public class TwoDPolarViewPropertiesPanel extends JPanel implements Serializable
         polarPanel.setShowGnssDopHeatmap(showGnssDopHeatmapCheckBox.isSelected());
         polarPanel.setShowGnssStations(showGnssStationsCheckBox.isSelected());
         polarPanel.setShowIonosphereHeatmap(showIonosphereHeatmapCheckBox.isSelected());
+        polarPanel.setShowSbasAugmentation(showSbasAugmentationCheckBox.isSelected());
         polarPanel.setBackgroundColor(bgColorPanel.getBackground());
         polarPanel.setDiscBackgroundColor(discColorPanel.getBackground());
         polarPanel.setGridColor(gridColorPanel.getBackground());

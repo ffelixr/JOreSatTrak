@@ -67,6 +67,7 @@ public class J2DPolarEarthPanelSave implements Serializable
     private Boolean showGnssDopHeatmap = Boolean.TRUE;
     private Boolean showGnssStations = Boolean.TRUE;
     private Boolean showIonosphereHeatmap = Boolean.TRUE;
+    private Boolean showSbasAugmentation = Boolean.TRUE;
 
     public J2DPolarEarthPanelSave()
     {
@@ -112,6 +113,7 @@ public class J2DPolarEarthPanelSave implements Serializable
         this.showGnssDopHeatmap = Boolean.valueOf(panel.isShowGnssDopHeatmap());
         this.showGnssStations = Boolean.valueOf(panel.isShowGnssStations());
         this.showIonosphereHeatmap = Boolean.valueOf(panel.isShowIonosphereHeatmap());
+        this.showSbasAugmentation = Boolean.valueOf(panel.isShowSbasAugmentation());
     }
 
     public Boolean getShowUpcomingLaunches()
@@ -184,6 +186,21 @@ public class J2DPolarEarthPanelSave implements Serializable
         return saved == null || saved.booleanValue();
     }
 
+    public Boolean getShowSbasAugmentation()
+    {
+        return showSbasAugmentation;
+    }
+
+    public void setShowSbasAugmentation(Boolean showSbasAugmentation)
+    {
+        this.showSbasAugmentation = showSbasAugmentation;
+    }
+
+    public static boolean resolveShowSbasAugmentationDefault(Boolean saved)
+    {
+        return saved == null || saved.booleanValue();
+    }
+
     public void copySettings2PanelAndFrame(J2DPolarEarthPanel newPanel, JInternalFrame iframe)
     {
         iframe.setSize(width, height);
@@ -239,6 +256,7 @@ public class J2DPolarEarthPanelSave implements Serializable
         newPanel.setShowGnssDopHeatmap(resolveShowGnssDopHeatmapDefault(showGnssDopHeatmap));
         newPanel.setShowGnssStations(resolveShowGnssStationsDefault(showGnssStations));
         newPanel.setShowIonosphereHeatmap(resolveShowIonosphereHeatmapDefault(showIonosphereHeatmap));
+        newPanel.setShowSbasAugmentation(resolveShowSbasAugmentationDefault(showSbasAugmentation));
         newPanel.repaint();
     }
 }

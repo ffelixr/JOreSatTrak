@@ -46,6 +46,9 @@ import jsattrak.awareness.gnss.map.GnssDopHeatmap2DRenderer;
 import jsattrak.awareness.gnss.map.GnssOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.GnssStationsOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.IonosphereHeatmap2DRenderer;
+import jsattrak.awareness.gnss.map.SbasOverlay2DRenderer;
+import jsattrak.awareness.gnss.sbas.GnssSbasService;
+import jsattrak.awareness.gnss.sbas.SbasListener;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.map.LaunchOverlay2DRenderer;
@@ -72,6 +75,7 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private transient JCheckBoxMenuItem gnssDopHeatmapMenuItem;
     private transient JCheckBoxMenuItem gnssStationsMenuItem;
     private transient JCheckBoxMenuItem ionosphereHeatmapMenuItem;
+    private transient JCheckBoxMenuItem sbasAugmentationMenuItem;
     //private transient ImageIcon checkMark;
     
     //private int imageMapNum = 0; //0=blue marble, 1=NOAA
@@ -109,6 +113,7 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private boolean showGnssDopHeatmap = true;
     private boolean showGnssStations = true;
     private boolean showIonosphereHeatmap = true;
+    private boolean showSbasAugmentation = true;
     private transient LiveAwarenessService awarenessService;
     private transient AwarenessStateListener awarenessListener;
     private transient LaunchOverlay2DRenderer overlayRenderer = new LaunchOverlay2DRenderer();
@@ -124,6 +129,9 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
     private transient GnssIonosphereService gnssIonosphereService;
     private transient IonosphereListener gnssIonosphereListener;
     private transient IonosphereHeatmap2DRenderer ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
+    private transient GnssSbasService gnssSbasService;
+    private transient SbasListener gnssSbasListener;
+    private transient SbasOverlay2DRenderer sbasOverlayRenderer = new SbasOverlay2DRenderer();
      
      
      // land mass  --  only hard coded for now
@@ -270,6 +278,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                 {
                     setShowIonosphereHeatmap(ionosphereHeatmapMenuItem.isSelected());
                 }
+                else if( event.getSource() == sbasAugmentationMenuItem)
+                {
+                    setShowSbasAugmentation(sbasAugmentationMenuItem.isSelected());
+                }
                 else if( event.getSource() == moreOptionsMenu)
                 {
                     // open more options
@@ -311,6 +323,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
         ionosphereHeatmapMenuItem = new JCheckBoxMenuItem("Ionosphere Heatmap", showIonosphereHeatmap);
         ionosphereHeatmapMenuItem.addActionListener(menuListener);
         overlaysMenu.add(ionosphereHeatmapMenuItem);
+
+        sbasAugmentationMenuItem = new JCheckBoxMenuItem("SBAS Augmentation", showSbasAugmentation);
+        sbasAugmentationMenuItem.addActionListener(menuListener);
+        overlaysMenu.add(sbasAugmentationMenuItem);
         popup.add(overlaysMenu);
         
         popup.addSeparator();
@@ -1042,7 +1058,19 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                         showGnssStations,
                         false);
             }
-            if (J2DEarthPanel.this.getToolTipText() == null && gnssIonosphereService != null)
+            if (J2DEarthPanel.this.getToolTipText() == null)
+            {
+                getSbasOverlayRenderer().updateHoverTooltip(
+                        J2DEarthPanel.this,
+                        pt.x,
+                        pt.y,
+                        12.0,
+                        gnssSbasService,
+                        showSbasAugmentation,
+                        false);
+            }
+            if (J2DEarthPanel.this.getToolTipText() == null
+                    && (gnssSbasService != null || gnssIonosphereService != null))
             {
                 int totW = imageMap.getWidth() > 0 ? imageMap.getWidth() : imageMap.getLastTotalWidth();
                 int totH = imageMap.getHeight() > 0 ? imageMap.getHeight() : imageMap.getLastTotalHeight();
@@ -1070,8 +1098,15 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                         double[] ll = imageMap.findLLfromXY(pt.x, pt.y, totW, totH, imgW, imgH);
                         if (Double.isFinite(ll[0]) && Double.isFinite(ll[1]))
                         {
-                            String tip = getIonosphereHeatmapRenderer().formatHoverTooltip(
-                                    gnssIonosphereService, showIonosphereHeatmap, ll[0], ll[1]);
+                            String tip = gnssSbasService != null
+                                    ? getSbasOverlayRenderer().formatHoverTooltip(
+                                            gnssSbasService, showSbasAugmentation, ll[0], ll[1])
+                                    : null;
+                            if (tip == null && gnssIonosphereService != null)
+                            {
+                                tip = getIonosphereHeatmapRenderer().formatHoverTooltip(
+                                        gnssIonosphereService, showIonosphereHeatmap, ll[0], ll[1]);
+                            }
                             if (tip != null)
                             {
                                 setToolTipText(tip);
@@ -1170,6 +1205,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
                 {
                     ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
                 }
+                if (sbasAugmentationMenuItem != null)
+                {
+                    sbasAugmentationMenuItem.setSelected(showSbasAugmentation);
+                }
                 popup.show(J2DEarthPanel.this, e.getX(), e.getY());
             }
         }
@@ -1206,6 +1245,10 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
             if (ionosphereHeatmapMenuItem != null)
             {
                 ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
+            }
+            if (sbasAugmentationMenuItem != null)
+            {
+                sbasAugmentationMenuItem.setSelected(showSbasAugmentation);
             }
         }
         
@@ -2014,6 +2057,64 @@ public class J2DEarthPanel extends JPanel implements ComponentListener , java.io
             ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
         }
         return ionosphereHeatmapRenderer;
+    }
+
+    public boolean isShowSbasAugmentation()
+    {
+        return showSbasAugmentation;
+    }
+
+    public void setShowSbasAugmentation(boolean show)
+    {
+        this.showSbasAugmentation = show;
+        if (sbasAugmentationMenuItem != null)
+        {
+            sbasAugmentationMenuItem.setSelected(show);
+        }
+        if (imageMap != null)
+        {
+            imageMap.repaint();
+        }
+    }
+
+    public void setGnssSbasService(GnssSbasService service)
+    {
+        if (this.gnssSbasService == service)
+        {
+            return;
+        }
+        if (this.gnssSbasService != null && this.gnssSbasListener != null)
+        {
+            this.gnssSbasService.removeListener(this.gnssSbasListener);
+        }
+        this.gnssSbasService = service;
+        if (service != null)
+        {
+            this.gnssSbasListener = SbasOverlay2DRenderer.createRepaintListener(imageMap);
+            service.addListener(this.gnssSbasListener);
+        }
+        else
+        {
+            this.gnssSbasListener = null;
+        }
+        if (imageMap != null)
+        {
+            imageMap.repaint();
+        }
+    }
+
+    public GnssSbasService getGnssSbasService()
+    {
+        return gnssSbasService;
+    }
+
+    public SbasOverlay2DRenderer getSbasOverlayRenderer()
+    {
+        if (sbasOverlayRenderer == null)
+        {
+            sbasOverlayRenderer = new SbasOverlay2DRenderer();
+        }
+        return sbasOverlayRenderer;
     }
  
     // SEG v4.2 -- new settings
