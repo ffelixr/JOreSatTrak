@@ -165,6 +165,7 @@ public class JThreeDViewPropPanel extends javax.swing.JPanel
         showGnssDopHeatmapCheckBox.setSelected(threeDPanel.isShowGnssDopHeatmap());
         showGnssStationsCheckBox.setSelected(threeDPanel.isShowGnssStations());
         showIonosphereHeatmapCheckBox.setSelected(threeDPanel.isShowIonosphereHeatmap());
+        showSbasAugmentationCheckBox.setSelected(threeDPanel.isShowSbasAugmentation());
 
 
     } // JThreeDViewPropPanel
@@ -232,6 +233,7 @@ public class JThreeDViewPropPanel extends javax.swing.JPanel
         showGnssDopHeatmapCheckBox = new javax.swing.JCheckBox();
         showGnssStationsCheckBox = new javax.swing.JCheckBox();
         showIonosphereHeatmapCheckBox = new javax.swing.JCheckBox();
+        showSbasAugmentationCheckBox = new javax.swing.JCheckBox();
 
         buttonGroup1.add(earthViewRadioButton);
         buttonGroup1.add(modelViewRadioButton);
@@ -616,6 +618,9 @@ public class JThreeDViewPropPanel extends javax.swing.JPanel
         showIonosphereHeatmapCheckBox.setSelected(true);
         showIonosphereHeatmapCheckBox.setText("Ionosphere Heatmap");
 
+        showSbasAugmentationCheckBox.setSelected(true);
+        showSbasAugmentationCheckBox.setText("SBAS Augmentation");
+
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
         jPanel6.setLayout(jPanel6Layout);
         jPanel6Layout.setHorizontalGroup(
@@ -627,7 +632,8 @@ public class JThreeDViewPropPanel extends javax.swing.JPanel
                     .addComponent(showGnssConstellationsCheckBox)
                     .addComponent(showGnssDopHeatmapCheckBox)
                     .addComponent(showGnssStationsCheckBox)
-                    .addComponent(showIonosphereHeatmapCheckBox))
+                    .addComponent(showIonosphereHeatmapCheckBox)
+                    .addComponent(showSbasAugmentationCheckBox))
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         jPanel6Layout.setVerticalGroup(
@@ -641,7 +647,9 @@ public class JThreeDViewPropPanel extends javax.swing.JPanel
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(showGnssStationsCheckBox)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(showIonosphereHeatmapCheckBox))
+                .addComponent(showIonosphereHeatmapCheckBox)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(showSbasAugmentationCheckBox))
         );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
@@ -884,6 +892,7 @@ private void gridColorLabelMouseClicked(java.awt.event.MouseEvent evt)//GEN-FIRS
     private javax.swing.JCheckBox showGnssDopHeatmapCheckBox;
     private javax.swing.JCheckBox showGnssStationsCheckBox;
     private javax.swing.JCheckBox showIonosphereHeatmapCheckBox;
+    private javax.swing.JCheckBox showSbasAugmentationCheckBox;
     private javax.swing.JComboBox modeViewComboBox;
     private javax.swing.JTextField modelFarTextField;
     private javax.swing.JTextField modelNearTextField;
@@ -1004,6 +1013,7 @@ private void gridColorLabelMouseClicked(java.awt.event.MouseEvent evt)//GEN-FIRS
         threeDPanel.setShowGnssDopHeatmap(showGnssDopHeatmapCheckBox.isSelected());
         threeDPanel.setShowGnssStations(showGnssStationsCheckBox.isSelected());
         threeDPanel.setShowIonosphereHeatmap(showIonosphereHeatmapCheckBox.isSelected());
+        threeDPanel.setShowSbasAugmentation(showSbasAugmentationCheckBox.isSelected());
 
 
         return updateMapData;

@@ -100,6 +100,7 @@ import jsattrak.objects.AbstractSatellite;
 import jsattrak.utilities.ECEFModelRenderable;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.sbas.GnssSbasService;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.utilities.J3DEarthComponent;
 import jsattrak.utilities.OrbitModelRenderable;
@@ -117,6 +118,7 @@ import name.gano.worldwind.layers.Earth.GnssStationsLayer;
 import name.gano.worldwind.layers.Earth.GroundStationHudLayer;
 import name.gano.worldwind.layers.Earth.IonosphereHeatmapLayer;
 import name.gano.worldwind.layers.Earth.LaunchSitesLayer;
+import name.gano.worldwind.layers.Earth.SbasAugmentationLayer;
 import name.gano.worldwind.sunshader.CustomSunPositionProvider;
 import name.gano.worldwind.view.AutoClipBasicOrbitView;
 import name.gano.worldwind.view.BasicModelView3;
@@ -186,6 +188,8 @@ public class J3DEarthInternalPanel extends javax.swing.JPanel implements J3DEart
     private GnssDopHeatmapLayer.ViewCoordinator gnssDopCoordinator;
     private IonosphereHeatmapLayer ionosphereHeatmapLayer;
     private IonosphereHeatmapLayer.ViewCoordinator ionosphereCoordinator;
+    private SbasAugmentationLayer sbasAugmentationLayer;
+    private SbasAugmentationLayer.ViewCoordinator sbasCoordinator;
     private GnssStationsLayer gnssStationsLayer;
     private GnssStationsLayer.ViewCoordinator gnssStationsCoordinator;
     private boolean smoothViewChanges = true; // for 3D view smoothing (only is set after model/earth view has been changed -needs to be fixed)
@@ -369,6 +373,13 @@ public class J3DEarthInternalPanel extends javax.swing.JPanel implements J3DEart
         ionosphereCoordinator = new IonosphereHeatmapLayer.ViewCoordinator(
                 wwd,
                 ionosphereHeatmapLayer,
+                LaunchSitesLayer.mjdToEpochMillis(currentMJD));
+
+        sbasAugmentationLayer = new SbasAugmentationLayer(null);
+        m.getLayers().add(sbasAugmentationLayer);
+        sbasCoordinator = new SbasAugmentationLayer.ViewCoordinator(
+                wwd,
+                sbasAugmentationLayer,
                 LaunchSitesLayer.mjdToEpochMillis(currentMJD));
 
         launchSitesLayer = new LaunchSitesLayer(null);
@@ -1517,6 +1528,10 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
         {
             ionosphereCoordinator.refreshForMjd(mjd);
         }
+        if (sbasCoordinator != null)
+        {
+            sbasCoordinator.refreshForMjd(mjd);
+        }
         
     } // set MJD
     
@@ -1929,6 +1944,39 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
     }
 
     @Override
+    public void setGnssSbasService(GnssSbasService service)
+    {
+        if (sbasCoordinator != null)
+        {
+            sbasCoordinator.setGnssSbasService(service);
+        }
+    }
+
+    @Override
+    public boolean isShowSbasAugmentation()
+    {
+        return sbasCoordinator != null && sbasCoordinator.isShowSbasAugmentation();
+    }
+
+    @Override
+    public void setShowSbasAugmentation(boolean enabled)
+    {
+        if (sbasCoordinator != null)
+        {
+            sbasCoordinator.setShowSbasAugmentation(enabled);
+        }
+    }
+
+    @Override
+    public void refreshSbasAugmentation()
+    {
+        if (sbasCoordinator != null)
+        {
+            sbasCoordinator.refreshSbasAugmentation();
+        }
+    }
+
+    @Override
     public void dispose()
     {
         if (launchCoordinator != null)
@@ -1946,6 +1994,10 @@ private void fullScreenButtonActionPerformed(java.awt.event.ActionEvent evt) {//
         if (ionosphereCoordinator != null)
         {
             ionosphereCoordinator.dispose();
+        }
+        if (sbasCoordinator != null)
+        {
+            sbasCoordinator.dispose();
         }
         if (gnssStationsCoordinator != null)
         {
