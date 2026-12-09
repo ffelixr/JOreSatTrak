@@ -824,6 +824,13 @@ public class LiveAwarenessService implements AwarenessFeed {
         copy.setIonosphereSyncSimClock(source.isIonosphereSyncSimClock());
         copy.setIonosphereShowIpps(source.isIonosphereShowIpps());
         copy.setIonosphereRotiElevMaskDeg(source.getIonosphereRotiElevMaskDeg());
+        copy.setSbasSelectedSystem(source.getSbasSelectedSystem());
+        copy.setSbasAlertLimitProfile(source.getSbasAlertLimitProfile());
+        copy.setSbasIntegrityMode(source.getSbasIntegrityMode());
+        copy.setSbasShowCoverageFootprints(source.isSbasShowCoverageFootprints());
+        copy.setSbasShowRimsStations(source.isSbasShowRimsStations());
+        copy.setSbasShowIgpGrid(source.isSbasShowIgpGrid());
+        copy.setSbasOverlayOpacity(source.getSbasOverlayOpacity());
         List<DataSourceConfig> copiedSources = new ArrayList<>();
         if (source.getSources() != null) {
             for (DataSourceConfig item : source.getSources()) {

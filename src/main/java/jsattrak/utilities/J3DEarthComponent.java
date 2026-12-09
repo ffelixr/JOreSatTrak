@@ -28,6 +28,7 @@ import jsattrak.awareness.LiveAwarenessService;
 import jsattrak.awareness.gnss.GnssAwarenessService;
 import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
+import jsattrak.awareness.gnss.sbas.GnssSbasService;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.gui.JSatTrak;
 import name.gano.worldwind.geom.ECIRadialGrid;
@@ -116,6 +117,11 @@ public interface  J3DEarthComponent
     public default boolean isShowIonosphereHeatmap() { return false; }
     public default void setShowIonosphereHeatmap(boolean enabled) {}
     public default void refreshIonosphereHeatmap() {}
+    // Live Awareness GNSS SBAS augmentation overlay (Layer 5)
+    public default void setGnssSbasService(GnssSbasService service) {}
+    public default boolean isShowSbasAugmentation() { return false; }
+    public default void setShowSbasAugmentation(boolean enabled) {}
+    public default void refreshSbasAugmentation() {}
     public void dispose();
 
 }

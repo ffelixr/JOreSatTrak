@@ -1,0 +1,252 @@
+{
+  "title": "Training: WAAS Nominal North America",
+  "description": "Offline WAAS LPV-200 nominal scenario at Kansas City with operational GEOs (PRN 131, 133, 135), low UDREI (3-4), nominal CONUS IGPs (GIVEI 5-6), and LPV-200 AVAILABLE.",
+  "system": "WAAS",
+  "observer": {
+    "label": "Kansas City (WAAS CONUS)",
+    "latDeg": 39.1,
+    "lonDeg": -94.58,
+    "altMeters": 300.0
+  },
+  "fallbackSkyPoints": [
+    {
+      "prnId": "G01",
+      "azimuthDeg": 25.0,
+      "elevationDeg": 58.0
+    },
+    {
+      "prnId": "G02",
+      "azimuthDeg": 78.0,
+      "elevationDeg": 34.0
+    },
+    {
+      "prnId": "G03",
+      "azimuthDeg": 135.0,
+      "elevationDeg": 49.0
+    },
+    {
+      "prnId": "G04",
+      "azimuthDeg": 192.0,
+      "elevationDeg": 24.0
+    },
+    {
+      "prnId": "G05",
+      "azimuthDeg": 242.0,
+      "elevationDeg": 62.0
+    },
+    {
+      "prnId": "G06",
+      "azimuthDeg": 295.0,
+      "elevationDeg": 38.0
+    },
+    {
+      "prnId": "G07",
+      "azimuthDeg": 335.0,
+      "elevationDeg": 22.0
+    },
+    {
+      "prnId": "G08",
+      "azimuthDeg": 112.0,
+      "elevationDeg": 74.0
+    },
+    {
+      "prnId": "G09",
+      "azimuthDeg": 218.0,
+      "elevationDeg": 41.0
+    }
+  ],
+  "notices": [
+    {
+      "noticeId": "TRAIN-WAAS-NOM-01",
+      "severity": "INFO",
+      "relativePublishedHour": 0.0,
+      "relativeStartHour": 0.0,
+      "relativeEndHour": 24.0,
+      "title": "Training Scenario: WAAS Nominal CONUS Operations (LPV-200)",
+      "summary": "Offline WAAS training scenario active with operational GEO PRN 131, 133, and 135 broadcasting nominal UDREI 3-4 and CONUS IGP GIVEI 5-6.",
+      "sourceUrl": "offline://training/waas-nominal-north-america"
+    }
+  ],
+  "emsFrames": [
+    {
+      "prn": 131,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFFFFFFC0000000000000000000000000000000000000000000049C73640"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1154EDAFB500"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54002,
+      "mt": 3,
+      "hex64": "C60D4000007FFC000007FFC000007FFC000007FFC00110D10D10D10D3518AF80"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54003,
+      "mt": 4,
+      "hex64": "53114007FFC000007FFC0000000000000000000000010D10D3FFFFFFF281B2C0"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54004,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54005,
+      "mt": 18,
+      "hex64": "53488900003F00001F80000FC00003F00001F80000000000000000003C01F740"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "9A688028A1550B285D428A1550B285D428A1550B285D428A1550B2A0352CD680"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54007,
+      "mt": 26,
+      "hex64": "C6688428A1550B285D428A1550B285D428A1550B285D428A1550B2A015681400"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54008,
+      "mt": 18,
+      "hex64": "5348850000000000000000000000000000000000000000007E00003F1207D8C0"
+    },
+    {
+      "prn": 131,
+      "relativeSeconds": 54009,
+      "mt": 26,
+      "hex64": "9A684024C1360A3055824C1360A3055824C1360A3055BFFFFFFFFFA0135781C0"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFFFFFFC0000000000000000000000000000000000000000000049C73640"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1154EDAFB500"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54002,
+      "mt": 3,
+      "hex64": "C60D4000007FFC000007FFC000007FFC000007FFC00110D10D10D10D3518AF80"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54003,
+      "mt": 4,
+      "hex64": "53114007FFC000007FFC0000000000000000000000010D10D3FFFFFFF281B2C0"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54004,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54005,
+      "mt": 18,
+      "hex64": "53488900003F00001F80000FC00003F00001F80000000000000000003C01F740"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "9A688028A1550B285D428A1550B285D428A1550B285D428A1550B2A0352CD680"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54007,
+      "mt": 26,
+      "hex64": "C6688428A1550B285D428A1550B285D428A1550B285D428A1550B2A015681400"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54008,
+      "mt": 18,
+      "hex64": "5348850000000000000000000000000000000000000000007E00003F1207D8C0"
+    },
+    {
+      "prn": 133,
+      "relativeSeconds": 54009,
+      "mt": 26,
+      "hex64": "9A684024C1360A3055824C1360A3055824C1360A3055BFFFFFFFFFA0135781C0"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54000,
+      "mt": 1,
+      "hex64": "5307FFFFFFFC0000000000000000000000000000000000000000000049C73640"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54001,
+      "mt": 2,
+      "hex64": "9A097FFC000007FFC000007FFC000007FFC000007FFCD0D0D10D1154EDAFB500"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54002,
+      "mt": 3,
+      "hex64": "C60D4000007FFC000007FFC000007FFC000007FFC00110D10D10D10D3518AF80"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54003,
+      "mt": 4,
+      "hex64": "53114007FFC000007FFC0000000000000000000000010D10D3FFFFFFF281B2C0"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54004,
+      "mt": 25,
+      "hex64": "C66409481BF80202022AFE817FDFD206560401FEC0A10B3F7FE037F88BF41780"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54005,
+      "mt": 18,
+      "hex64": "53488900003F00001F80000FC00003F00001F80000000000000000003C01F740"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54006,
+      "mt": 26,
+      "hex64": "9A688028A1550B285D428A1550B285D428A1550B285D428A1550B2A0352CD680"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54007,
+      "mt": 26,
+      "hex64": "C6688428A1550B285D428A1550B285D428A1550B285D428A1550B2A015681400"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54008,
+      "mt": 18,
+      "hex64": "5348850000000000000000000000000000000000000000007E00003F1207D8C0"
+    },
+    {
+      "prn": 135,
+      "relativeSeconds": 54009,
+      "mt": 26,
+      "hex64": "9A684024C1360A3055824C1360A3055824C1360A3055BFFFFFFFFFA0135781C0"
+    }
+  ]
+}

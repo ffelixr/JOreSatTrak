@@ -422,6 +422,14 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
                 simEpochMillis,
                 new Rectangle(0, 0, w, h),
                 projector);
+        polarPanel.getSbasOverlayRenderer().paintPolarMarkers(
+                g2,
+                polarPanel.getGnssSbasService(),
+                polarPanel.isShowSbasAugmentation(),
+                discs,
+                getMaxAngularRadiusDeg(),
+                panXNorm,
+                panYNorm);
         polarPanel.getGnssDopHeatmapRenderer().paintObserverPin(
                 g2,
                 polarPanel.getGnssGeometryService(),
@@ -439,6 +447,12 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
                 polarPanel.getGnssIonosphereService(),
                 polarPanel.isShowIonosphereHeatmap(),
                 dopLegendVisible,
+                new Rectangle(0, 0, w, h));
+        polarPanel.getSbasOverlayRenderer().paintProvenanceLegend(
+                g2,
+                polarPanel.getGnssSbasService(),
+                polarPanel.isShowSbasAugmentation(),
+                24,
                 new Rectangle(0, 0, w, h));
     }
 
@@ -559,6 +573,20 @@ public class J2dPolarEarthLabel extends JLabel implements Serializable
                     polarPanel.getGnssIonosphereService(),
                     polarPanel.isShowIonosphereHeatmap(),
                     simEpochMillis,
+                    poleSign,
+                    discCx,
+                    discCy,
+                    radius,
+                    projCx,
+                    projCy,
+                    maxAng);
+        }
+        if (polarPanel != null && polarPanel.getGnssSbasService() != null)
+        {
+            polarPanel.getSbasOverlayRenderer().paintPolarDiscUnderlay(
+                    g2,
+                    polarPanel.getGnssSbasService(),
+                    polarPanel.isShowSbasAugmentation(),
                     poleSign,
                     discCx,
                     discCy,

@@ -1,0 +1,355 @@
+{
+  "seedGeos": [
+    {
+      "prn": 121,
+      "system": "EGNOS",
+      "name": "EUTELSAT 5 WEST B (EGNOS PRN 121)",
+      "noradId": "44624",
+      "subSatelliteLonDeg": -5.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO-3 (5.0W)"
+    },
+    {
+      "prn": 123,
+      "system": "EGNOS",
+      "name": "ASTRA 5B (EGNOS PRN 123)",
+      "noradId": "39617",
+      "subSatelliteLonDeg": 23.5,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO-1 (23.5E)"
+    },
+    {
+      "prn": 136,
+      "system": "EGNOS",
+      "name": "SES-5 (EGNOS PRN 136)",
+      "noradId": "38652",
+      "subSatelliteLonDeg": 5.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO-2 (5.0E)"
+    },
+    {
+      "prn": 131,
+      "system": "WAAS",
+      "name": "EUTELSAT 117 WEST B (WAAS PRN 131)",
+      "noradId": "41589",
+      "subSatelliteLonDeg": -116.8,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO (116.8W)"
+    },
+    {
+      "prn": 133,
+      "system": "WAAS",
+      "name": "SES-15 (WAAS PRN 133)",
+      "noradId": "42709",
+      "subSatelliteLonDeg": -129.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO (129.0W)"
+    },
+    {
+      "prn": 135,
+      "system": "WAAS",
+      "name": "GALAXY 30 (WAAS PRN 135)",
+      "noradId": "46114",
+      "subSatelliteLonDeg": -125.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GEO (125.0W)"
+    },
+    {
+      "prn": 129,
+      "system": "MSAS",
+      "name": "QZS-3 / MSAS PRN 129",
+      "noradId": "42917",
+      "subSatelliteLonDeg": 127.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational MSAS (127.0E)"
+    },
+    {
+      "prn": 137,
+      "system": "MSAS",
+      "name": "MSAS-2 / PRN 137",
+      "noradId": "",
+      "subSatelliteLonDeg": 145.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational MSAS (145.0E)"
+    },
+    {
+      "prn": 127,
+      "system": "GAGAN",
+      "name": "GSAT-8 (GAGAN PRN 127)",
+      "noradId": "37605",
+      "subSatelliteLonDeg": 55.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GAGAN (55.0E)"
+    },
+    {
+      "prn": 128,
+      "system": "GAGAN",
+      "name": "GSAT-10 (GAGAN PRN 128)",
+      "noradId": "38779",
+      "subSatelliteLonDeg": 83.0,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GAGAN (83.0E)"
+    },
+    {
+      "prn": 139,
+      "system": "GAGAN",
+      "name": "GSAT-15 (GAGAN PRN 139)",
+      "noradId": "41028",
+      "subSatelliteLonDeg": 93.5,
+      "mt0TestMode": false,
+      "status": "OPERATIONAL",
+      "statusDetail": "Operational GAGAN (93.5E)"
+    },
+    {
+      "prn": 125,
+      "system": "SDCM",
+      "name": "LUCH 5B (SDCM PRN 125)",
+      "noradId": "38977",
+      "subSatelliteLonDeg": -16.0,
+      "mt0TestMode": true,
+      "status": "TEST_DO_NOT_USE",
+      "statusDetail": "Test Mode / SDCM West (16.0W)"
+    },
+    {
+      "prn": 140,
+      "system": "SDCM",
+      "name": "LUCH 5A (SDCM PRN 140)",
+      "noradId": "37951",
+      "subSatelliteLonDeg": 167.0,
+      "mt0TestMode": true,
+      "status": "TEST_DO_NOT_USE",
+      "statusDetail": "Test Mode / SDCM East (167.0E)"
+    },
+    {
+      "prn": 141,
+      "system": "SDCM",
+      "name": "LUCH 5V (SDCM PRN 141)",
+      "noradId": "39727",
+      "subSatelliteLonDeg": 95.0,
+      "mt0TestMode": true,
+      "status": "TEST_DO_NOT_USE",
+      "statusDetail": "Test Mode / SDCM Central (95.0E)"
+    }
+  ],
+  "coverageRegions": [
+    {
+      "system": "EGNOS",
+      "serviceTier": "OS",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [25.0, -24.0],
+        [25.0, 44.0],
+        [36.0, 46.0],
+        [52.0, 44.0],
+        [72.0, 36.0],
+        [72.0, -24.0],
+        [62.0, -26.0],
+        [38.0, -22.0]
+      ]
+    },
+    {
+      "system": "EGNOS",
+      "serviceTier": "SoL",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [34.5, -11.5],
+        [34.5, 34.5],
+        [42.0, 35.5],
+        [56.0, 32.0],
+        [70.5, 29.5],
+        [70.5, 4.0],
+        [61.0, -7.5],
+        [50.5, -11.5]
+      ]
+    },
+    {
+      "system": "EGNOS",
+      "serviceTier": "LPV-200",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [36.0, -9.8],
+        [35.5, 29.0],
+        [43.5, 30.5],
+        [56.0, 28.0],
+        [68.5, 26.5],
+        [68.0, 5.0],
+        [59.0, -6.5],
+        [49.5, -9.8]
+      ]
+    },
+    {
+      "system": "WAAS",
+      "serviceTier": "NPA",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [15.0, -170.0],
+        [15.0, -52.0],
+        [48.0, -50.0],
+        [72.0, -62.0],
+        [72.0, -168.0],
+        [52.0, -172.0]
+      ]
+    },
+    {
+      "system": "WAAS",
+      "serviceTier": "APV-I",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [23.0, -166.0],
+        [23.0, -64.0],
+        [46.0, -56.0],
+        [64.0, -68.0],
+        [66.0, -166.0]
+      ]
+    },
+    {
+      "system": "WAAS",
+      "serviceTier": "LPV-200",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [24.5, -164.0],
+        [24.5, -66.5],
+        [45.5, -60.0],
+        [61.5, -72.0],
+        [63.5, -162.0],
+        [50.0, -135.0],
+        [33.0, -124.0]
+      ]
+    },
+    {
+      "system": "MSAS",
+      "serviceTier": "NPA",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [20.0, 122.0],
+        [20.0, 154.0],
+        [48.0, 154.0],
+        [48.0, 122.0]
+      ]
+    },
+    {
+      "system": "MSAS",
+      "serviceTier": "APV-I",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [24.0, 126.0],
+        [24.0, 148.0],
+        [46.0, 148.0],
+        [46.0, 126.0]
+      ]
+    },
+    {
+      "system": "GAGAN",
+      "serviceTier": "NPA",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [0.0, 60.0],
+        [0.0, 100.0],
+        [38.0, 100.0],
+        [38.0, 60.0]
+      ]
+    },
+    {
+      "system": "GAGAN",
+      "serviceTier": "APV-I",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [6.5, 68.0],
+        [6.5, 97.5],
+        [36.0, 97.5],
+        [36.0, 68.0]
+      ]
+    },
+    {
+      "system": "SDCM",
+      "serviceTier": "OS",
+      "antimeridianCrossing": true,
+      "polygonLatLonDeg": [
+        [42.0, 27.0],
+        [42.0, 145.0],
+        [52.0, 170.0],
+        [58.0, -170.0],
+        [72.0, -170.0],
+        [76.0, 140.0],
+        [75.0, 30.0]
+      ]
+    },
+    {
+      "system": "SDCM",
+      "serviceTier": "Test",
+      "antimeridianCrossing": false,
+      "polygonLatLonDeg": [
+        [45.0, 30.0],
+        [45.0, 145.0],
+        [70.0, 145.0],
+        [70.0, 30.0]
+      ]
+    }
+  ],
+  "rimsStations": [
+    {"code": "MADR", "name": "Madrid RIMS", "system": "EGNOS", "country": "ESP", "latDeg": 40.4292, "lonDeg": -4.2497, "role": "RIMS-A/B"},
+    {"code": "TORR", "name": "Torrejon MCC", "system": "EGNOS", "country": "ESP", "latDeg": 40.4833, "lonDeg": -3.4500, "role": "MCC"},
+    {"code": "TLSE", "name": "Toulouse RIMS", "system": "EGNOS", "country": "FRA", "latDeg": 43.5607, "lonDeg": 1.4809, "role": "RIMS-A/B"},
+    {"code": "CIAM", "name": "Ciampino MCC", "system": "EGNOS", "country": "ITA", "latDeg": 41.7994, "lonDeg": 12.5949, "role": "MCC"},
+    {"code": "FFMJ", "name": "Frankfurt / Langen RIMS", "system": "EGNOS", "country": "DEU", "latDeg": 50.0906, "lonDeg": 8.6650, "role": "RIMS-A"},
+    {"code": "SWAN", "name": "Swanwick RIMS", "system": "EGNOS", "country": "GBR", "latDeg": 50.8670, "lonDeg": -1.2420, "role": "RIMS-A"},
+    {"code": "LISB", "name": "Lisbon RIMS", "system": "EGNOS", "country": "PRT", "latDeg": 38.7742, "lonDeg": -9.1342, "role": "RIMS-A"},
+    {"code": "LASP", "name": "Las Palmas RIMS", "system": "EGNOS", "country": "ESP", "latDeg": 27.9319, "lonDeg": -15.3866, "role": "RIMS-A"},
+    {"code": "ROMA", "name": "Rome RIMS", "system": "EGNOS", "country": "ITA", "latDeg": 41.8000, "lonDeg": 12.5900, "role": "RIMS-A"},
+    {"code": "ZURI", "name": "Zurich RIMS", "system": "EGNOS", "country": "CHE", "latDeg": 47.4647, "lonDeg": 8.5492, "role": "RIMS-A"},
+    {"code": "WARW", "name": "Warsaw RIMS", "system": "EGNOS", "country": "POL", "latDeg": 52.1657, "lonDeg": 20.9671, "role": "RIMS-A"},
+    {"code": "SOFI", "name": "Sofia RIMS", "system": "EGNOS", "country": "BGR", "latDeg": 42.6952, "lonDeg": 23.4062, "role": "RIMS-A"},
+    {"code": "ATHN", "name": "Athens RIMS", "system": "EGNOS", "country": "GRC", "latDeg": 37.9364, "lonDeg": 23.9445, "role": "RIMS-A"},
+    {"code": "GAVL", "name": "Gavle RIMS", "system": "EGNOS", "country": "SWE", "latDeg": 60.5951, "lonDeg": 17.2585, "role": "RIMS-A"},
+    {"code": "LAPP", "name": "Lappeenranta RIMS", "system": "EGNOS", "country": "FIN", "latDeg": 61.0446, "lonDeg": 28.1444, "role": "RIMS-A"},
+    {"code": "TROM", "name": "Tromso RIMS", "system": "EGNOS", "country": "NOR", "latDeg": 69.6833, "lonDeg": 18.9189, "role": "RIMS-A"},
+    {"code": "REYK", "name": "Reykjavik RIMS", "system": "EGNOS", "country": "ISL", "latDeg": 64.1300, "lonDeg": -21.9406, "role": "RIMS-A"},
+    {"code": "CORK", "name": "Cork RIMS", "system": "EGNOS", "country": "IRL", "latDeg": 51.8413, "lonDeg": -8.4911, "role": "RIMS-A"},
+    {"code": "ANKA", "name": "Ankara RIMS", "system": "EGNOS", "country": "TUR", "latDeg": 40.1281, "lonDeg": 32.9951, "role": "RIMS-A"},
+    {"code": "ZKC", "name": "Kansas City WRS", "system": "WAAS", "country": "USA", "latDeg": 38.8800, "lonDeg": -94.7900, "role": "WRS"},
+    {"code": "ZLA", "name": "Los Angeles WRS", "system": "WAAS", "country": "USA", "latDeg": 34.6033, "lonDeg": -118.0844, "role": "WRS"},
+    {"code": "ZNY", "name": "New York WRS", "system": "WAAS", "country": "USA", "latDeg": 40.7850, "lonDeg": -73.0970, "role": "WRS"},
+    {"code": "ZDC", "name": "Washington WRS", "system": "WAAS", "country": "USA", "latDeg": 39.0997, "lonDeg": -77.5425, "role": "WRS"},
+    {"code": "ZMA", "name": "Miami WRS", "system": "WAAS", "country": "USA", "latDeg": 25.8250, "lonDeg": -80.3190, "role": "WRS"},
+    {"code": "ZSE", "name": "Seattle WRS", "system": "WAAS", "country": "USA", "latDeg": 47.2870, "lonDeg": -122.1890, "role": "WRS"},
+    {"code": "ZAN", "name": "Anchorage WRS", "system": "WAAS", "country": "USA", "latDeg": 61.2290, "lonDeg": -149.7800, "role": "WRS"},
+    {"code": "ZHN", "name": "Honolulu WRS", "system": "WAAS", "country": "USA", "latDeg": 21.3120, "lonDeg": -158.0200, "role": "WRS"},
+    {"code": "YWG", "name": "Winnipeg WRS", "system": "WAAS", "country": "CAN", "latDeg": 49.9100, "lonDeg": -97.2400, "role": "WRS"},
+    {"code": "HITC", "name": "Hitachiota MCS", "system": "MSAS", "country": "JPN", "latDeg": 36.5500, "lonDeg": 140.5300, "role": "MCS"},
+    {"code": "KOBE", "name": "Kobe MCS", "system": "MSAS", "country": "JPN", "latDeg": 34.6900, "lonDeg": 135.1900, "role": "MCS"},
+    {"code": "FUKU", "name": "Fukuoka MRS", "system": "MSAS", "country": "JPN", "latDeg": 33.5850, "lonDeg": 130.4510, "role": "MRS"},
+    {"code": "SAPP", "name": "Sapporo MRS", "system": "MSAS", "country": "JPN", "latDeg": 43.1160, "lonDeg": 141.3800, "role": "MRS"},
+    {"code": "NAHA", "name": "Naha MRS", "system": "MSAS", "country": "JPN", "latDeg": 26.1958, "lonDeg": 127.6458, "role": "MRS"},
+    {"code": "BLR", "name": "Bengaluru INMCC", "system": "GAGAN", "country": "IND", "latDeg": 13.1986, "lonDeg": 77.7066, "role": "MCC/INRES"},
+    {"code": "DEL", "name": "Delhi INRES", "system": "GAGAN", "country": "IND", "latDeg": 28.5562, "lonDeg": 77.1000, "role": "INRES"},
+    {"code": "BOM", "name": "Mumbai INRES", "system": "GAGAN", "country": "IND", "latDeg": 19.0896, "lonDeg": 72.8656, "role": "INRES"},
+    {"code": "CCU", "name": "Kolkata INRES", "system": "GAGAN", "country": "IND", "latDeg": 22.6547, "lonDeg": 88.4467, "role": "INRES"},
+    {"code": "MOSC", "name": "Moscow / Korolev MCC", "system": "SDCM", "country": "RUS", "latDeg": 55.9200, "lonDeg": 37.8200, "role": "MCC"},
+    {"code": "NOVO", "name": "Novosibirsk SDCM", "system": "SDCM", "country": "RUS", "latDeg": 55.0300, "lonDeg": 82.9200, "role": "MRS"},
+    {"code": "IRKU", "name": "Irkutsk SDCM", "system": "SDCM", "country": "RUS", "latDeg": 52.2700, "lonDeg": 104.3500, "role": "MRS"},
+    {"code": "KHAB", "name": "Khabarovsk SDCM", "system": "SDCM", "country": "RUS", "latDeg": 48.4800, "lonDeg": 135.0800, "role": "MRS"}
+  ],
+  "seedNotices": [
+    {
+      "noticeId": "SEED-EGNOS-OFFLINE-01",
+      "system": "EGNOS",
+      "title": "Offline Seed Active — Refresh for Live EGNOS GSC & FAA WAAS Status",
+      "severity": "INFO",
+      "publishedEpochMillis": 0,
+      "effectiveStartMillis": 0,
+      "effectiveEndMillis": 0,
+      "summary": "Displayed GEO positions, coverage footprints, and Nominal SDD parameters come from the bundled offline SBAS catalog seed until live refresh runs.",
+      "sourceUrl": "https://egnos.gsc-europa.eu/documents/service-notices"
+    }
+  ]
+}

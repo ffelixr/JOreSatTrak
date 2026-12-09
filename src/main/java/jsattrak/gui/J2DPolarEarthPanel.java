@@ -56,6 +56,9 @@ import jsattrak.awareness.gnss.map.GnssDopHeatmap2DRenderer;
 import jsattrak.awareness.gnss.map.GnssOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.GnssStationsOverlay2DRenderer;
 import jsattrak.awareness.gnss.map.IonosphereHeatmap2DRenderer;
+import jsattrak.awareness.gnss.map.SbasOverlay2DRenderer;
+import jsattrak.awareness.gnss.sbas.GnssSbasService;
+import jsattrak.awareness.gnss.sbas.SbasListener;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.map.LaunchOverlay2DRenderer;
@@ -82,6 +85,7 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private transient JCheckBoxMenuItem gnssDopHeatmapMenuItem;
     private transient JCheckBoxMenuItem gnssStationsMenuItem;
     private transient JCheckBoxMenuItem ionosphereHeatmapMenuItem;
+    private transient JCheckBoxMenuItem sbasAugmentationMenuItem;
 
     private transient JToggleButton zoomInToggleButton;
     private transient JToggleButton zoomOutToggleButton;
@@ -98,6 +102,7 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private boolean showGnssDopHeatmap = true;
     private boolean showGnssStations = true;
     private boolean showIonosphereHeatmap = true;
+    private boolean showSbasAugmentation = true;
     private transient LiveAwarenessService awarenessService;
     private transient AwarenessStateListener awarenessListener;
     private transient LaunchOverlay2DRenderer overlayRenderer = new LaunchOverlay2DRenderer();
@@ -113,6 +118,9 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
     private transient GnssIonosphereService gnssIonosphereService;
     private transient IonosphereListener gnssIonosphereListener;
     private transient IonosphereHeatmap2DRenderer ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
+    private transient GnssSbasService gnssSbasService;
+    private transient SbasListener gnssSbasListener;
+    private transient SbasOverlay2DRenderer sbasOverlayRenderer = new SbasOverlay2DRenderer();
 
     public J2DPolarEarthPanel()
     {
@@ -220,6 +228,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
                 {
                     setShowIonosphereHeatmap(ionosphereHeatmapMenuItem.isSelected());
                 }
+                else if (src == sbasAugmentationMenuItem)
+                {
+                    setShowSbasAugmentation(sbasAugmentationMenuItem.isSelected());
+                }
                 else if (src == moreOptionsMenu)
                 {
                     if (getApp() != null)
@@ -278,6 +290,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
         ionosphereHeatmapMenuItem = new JCheckBoxMenuItem("Ionosphere Heatmap", showIonosphereHeatmap);
         ionosphereHeatmapMenuItem.addActionListener(menuListener);
         overlaysMenu.add(ionosphereHeatmapMenuItem);
+
+        sbasAugmentationMenuItem = new JCheckBoxMenuItem("SBAS Augmentation", showSbasAugmentation);
+        sbasAugmentationMenuItem.addActionListener(menuListener);
+        overlaysMenu.add(sbasAugmentationMenuItem);
         popup.add(overlaysMenu);
 
         popup.addSeparator();
@@ -441,8 +457,28 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
                         showGnssStations,
                         true);
             }
+            if (J2DPolarEarthPanel.this.getToolTipText() == null)
+            {
+                getSbasOverlayRenderer().updateHoverTooltip(
+                        J2DPolarEarthPanel.this,
+                        pt.x,
+                        pt.y,
+                        12.0,
+                        gnssSbasService,
+                        showSbasAugmentation,
+                        true);
+            }
 
             double[] ll = polarLabel.findLLFromScreenXY(pt.x, pt.y);
+            if (J2DPolarEarthPanel.this.getToolTipText() == null && ll != null && gnssSbasService != null)
+            {
+                String sbasTip = getSbasOverlayRenderer().formatHoverTooltip(
+                        gnssSbasService, showSbasAugmentation, ll[0], ll[1]);
+                if (sbasTip != null)
+                {
+                    setToolTipText(sbasTip);
+                }
+            }
             if (J2DPolarEarthPanel.this.getToolTipText() == null && ll != null && gnssIonosphereService != null)
             {
                 String tip = getIonosphereHeatmapRenderer().formatHoverTooltip(
@@ -555,6 +591,10 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
         if (ionosphereHeatmapMenuItem != null)
         {
             ionosphereHeatmapMenuItem.setSelected(showIonosphereHeatmap);
+        }
+        if (sbasAugmentationMenuItem != null)
+        {
+            sbasAugmentationMenuItem.setSelected(showSbasAugmentation);
         }
         if (northPoleMenu == null)
         {
@@ -1184,5 +1224,63 @@ public class J2DPolarEarthPanel extends JPanel implements ComponentListener, Ser
             ionosphereHeatmapRenderer = new IonosphereHeatmap2DRenderer();
         }
         return ionosphereHeatmapRenderer;
+    }
+
+    public boolean isShowSbasAugmentation()
+    {
+        return showSbasAugmentation;
+    }
+
+    public void setShowSbasAugmentation(boolean show)
+    {
+        this.showSbasAugmentation = show;
+        if (sbasAugmentationMenuItem != null)
+        {
+            sbasAugmentationMenuItem.setSelected(show);
+        }
+        if (polarLabel != null)
+        {
+            polarLabel.repaint();
+        }
+    }
+
+    public void setGnssSbasService(GnssSbasService service)
+    {
+        if (this.gnssSbasService == service)
+        {
+            return;
+        }
+        if (this.gnssSbasService != null && this.gnssSbasListener != null)
+        {
+            this.gnssSbasService.removeListener(this.gnssSbasListener);
+        }
+        this.gnssSbasService = service;
+        if (service != null)
+        {
+            this.gnssSbasListener = SbasOverlay2DRenderer.createRepaintListener(polarLabel);
+            service.addListener(this.gnssSbasListener);
+        }
+        else
+        {
+            this.gnssSbasListener = null;
+        }
+        if (polarLabel != null)
+        {
+            polarLabel.repaint();
+        }
+    }
+
+    public GnssSbasService getGnssSbasService()
+    {
+        return gnssSbasService;
+    }
+
+    public SbasOverlay2DRenderer getSbasOverlayRenderer()
+    {
+        if (sbasOverlayRenderer == null)
+        {
+            sbasOverlayRenderer = new SbasOverlay2DRenderer();
+        }
+        return sbasOverlayRenderer;
     }
 }

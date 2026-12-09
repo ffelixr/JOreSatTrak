@@ -41,12 +41,18 @@ public class AwarenessSettingsStoreTest {
             int expectedMinutes;
             if (cat == DataSourceConfig.FeedCategory.GNSS_CATALOG
                     || cat == DataSourceConfig.FeedCategory.GNSS_ORBITS_TLE
-                    || cat == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG) {
+                    || cat == DataSourceConfig.FeedCategory.GNSS_STATION_CATALOG
+                    || cat == DataSourceConfig.FeedCategory.SBAS_ORBITS_TLE) {
                 expectedMinutes = 1440;
             } else if (cat == DataSourceConfig.FeedCategory.IONOSPHERE_IONEX_ARCHIVE) {
                 expectedMinutes = 360;
+            } else if (cat == DataSourceConfig.FeedCategory.SBAS_MESSAGE_ARCHIVE
+                    || (cat == DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS
+                            && "egnos-gsc-notices".equals(defaultSource.getId()))) {
+                expectedMinutes = 60;
             } else if (cat == DataSourceConfig.FeedCategory.IONOSPHERE_TEC_REALTIME
-                    || cat == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES) {
+                    || cat == DataSourceConfig.FeedCategory.SPACE_WEATHER_INDICES
+                    || cat == DataSourceConfig.FeedCategory.SBAS_OPERATOR_STATUS) {
                 expectedMinutes = 30;
             } else {
                 expectedMinutes = 15;

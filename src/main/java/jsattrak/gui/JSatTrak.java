@@ -98,6 +98,8 @@ import jsattrak.awareness.gnss.geometry.GnssGeometryService;
 import jsattrak.awareness.gnss.geometry.GnssObserverPosition;
 import jsattrak.awareness.gnss.ionosphere.GnssIonosphereService;
 import jsattrak.awareness.gnss.ionosphere.IonosphereListener;
+import jsattrak.awareness.gnss.sbas.GnssSbasService;
+import jsattrak.awareness.gnss.sbas.SbasListener;
 import jsattrak.awareness.gnss.stations.GnssStationListener;
 import jsattrak.awareness.gnss.stations.GnssStationService;
 import jsattrak.awareness.gnss.stations.analysis.RegionalScanReport;
@@ -175,6 +177,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     private transient GnssGeometryService gnssGeometryService;
     private transient GnssStationService gnssStationService;
     private transient GnssIonosphereService gnssIonosphereService;
+    private transient GnssSbasService gnssSbasService;
     private transient LiveAwarenessInternalFrame liveAwarenessFrame;
     private transient JGroundStationBrowser openGsBrowser;
     private transient JInternalFrame openGsBrowserFrame;
@@ -185,6 +188,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     private transient GnssGeometryListener gnssGeometryListener;
     private transient GnssStationListener gnssStationListener;
     private transient IonosphereListener gnssIonosphereListener;
+    private transient SbasListener gnssSbasListener;
     private transient long lastGnssEpochMillis = Long.MIN_VALUE;
     private transient Thread liveAwarenessShutdownHook;
 
@@ -333,6 +337,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 this.gnssAwarenessService, this.gnssGeometryService, awarenessSettingsStore);
         this.gnssIonosphereService = new GnssIonosphereService(
                 this.gnssGeometryService, this.gnssStationService, awarenessSettingsStore);
+        this.gnssSbasService = new GnssSbasService(
+                this.gnssAwarenessService, this.gnssGeometryService, this.gnssIonosphereService,
+                awarenessSettingsStore);
         this.lastLaunchPadEntries = loadLaunchApiPadsQuietly();
 
         // // TEST
@@ -1874,6 +1881,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         if (gnssIonosphereService != null) {
             newPanel.setGnssIonosphereService(gnssIonosphereService);
         }
+        if (gnssSbasService != null) {
+            newPanel.setGnssSbasService(gnssSbasService);
+        }
 
         twoDWindowCount++;
         String windowName = "2D Earth Window - " + twoDWindowCount;
@@ -1919,6 +1929,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         }
         if (gnssIonosphereService != null) {
             newPanel.setGnssIonosphereService(gnssIonosphereService);
+        }
+        if (gnssSbasService != null) {
+            newPanel.setGnssSbasService(gnssSbasService);
         }
 
         twoDPolarWindowCount++;
@@ -2001,6 +2014,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         if (gnssIonosphereService != null) {
             newPanel.setGnssIonosphereService(gnssIonosphereService);
         }
+        if (gnssSbasService != null) {
+            newPanel.setGnssSbasService(gnssSbasService);
+        }
         threeDInternalWindowVec.add(newPanel); // add to vector
 
         // frame size
@@ -2055,6 +2071,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         }
         if (gnssIonosphereService != null) {
             newPanel.setGnssIonosphereService(gnssIonosphereService);
+        }
+        if (gnssSbasService != null) {
+            newPanel.setGnssSbasService(gnssSbasService);
         }
         threeDWindowVec.add(newPanel); // add to vector
 
@@ -2176,6 +2195,15 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
         // update times in 3D windows
         long simEpochMillis = currentJulianDate.getTimeInMillis();
+        if (gnssStationService != null) {
+            gnssStationService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
+        }
+        if (gnssIonosphereService != null) {
+            gnssIonosphereService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
+        }
+        if (gnssSbasService != null) {
+            gnssSbasService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
+        }
         boolean refresh3dGnss = gnssAwarenessService != null
                 && (lastGnssEpochMillis == Long.MIN_VALUE
                         || gnssAwarenessService.hasCrossedNoticeBoundary(lastGnssEpochMillis, simEpochMillis));
@@ -2185,6 +2213,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             if (refresh3dGnss) {
                 threeDPanel.refreshGnssOverlay(simEpochMillis);
                 threeDPanel.refreshGnssDopHeatmap(simEpochMillis);
+                threeDPanel.refreshSbasAugmentation();
             }
         }
         for (J3DEarthInternalPanel threeDPanel : threeDInternalWindowVec) {
@@ -2192,13 +2221,8 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             if (refresh3dGnss) {
                 threeDPanel.refreshGnssOverlay(simEpochMillis);
                 threeDPanel.refreshGnssDopHeatmap(simEpochMillis);
+                threeDPanel.refreshSbasAugmentation();
             }
-        }
-        if (gnssStationService != null) {
-            gnssStationService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
-        }
-        if (gnssIonosphereService != null) {
-            gnssIonosphereService.updateSimEpochMillis(simEpochMillis, isRealTimeMode());
         }
 
         // update any other time dependant objects
@@ -2730,6 +2754,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             closedEarthPanel.setGnssGeometryService(null);
             closedEarthPanel.setGnssStationService(null);
             closedEarthPanel.setGnssIonosphereService(null);
+            closedEarthPanel.setGnssSbasService(null);
             twoDWindowVec.remove(closedEarthPanel);
             return;
         }
@@ -2739,6 +2764,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             closedPolarPanel.setGnssGeometryService(null);
             closedPolarPanel.setGnssStationService(null);
             closedPolarPanel.setGnssIonosphereService(null);
+            closedPolarPanel.setGnssSbasService(null);
             twoDPolarWindowVec.remove(closedPolarPanel);
             return;
         }
@@ -2754,6 +2780,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             closed3dPanel.setGnssGeometryService(null);
             closed3dPanel.setGnssStationService(null);
             closed3dPanel.setGnssIonosphereService(null);
+            closed3dPanel.setGnssSbasService(null);
             closed3dPanel.dispose();
             threeDInternalWindowVec.remove(closed3dPanel);
             System.gc();
@@ -3356,6 +3383,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                         if (gnssIonosphereService != null) {
                             newPanel.setGnssIonosphereService(gnssIonosphereService);
                         }
+                        if (gnssSbasService != null) {
+                            newPanel.setGnssSbasService(gnssSbasService);
+                        }
                     }
 
                     // create all the needed 2D Polar windows:
@@ -3375,6 +3405,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                             }
                             if (gnssIonosphereService != null) {
                                 newPanel.setGnssIonosphereService(gnssIonosphereService);
+                            }
+                            if (gnssSbasService != null) {
+                                newPanel.setGnssSbasService(gnssSbasService);
                             }
                         }
                     }
@@ -3432,6 +3465,10 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                             newPanel.setGnssIonosphereService(gnssIonosphereService);
                             newPanel.refreshIonosphereHeatmap();
                         }
+                        if (gnssSbasService != null) {
+                            newPanel.setGnssSbasService(gnssSbasService);
+                            newPanel.refreshSbasAugmentation();
+                        }
                     }
                     // create all 3D internal windows needed
                     for (J3DEarthlPanelSave j3dp : openClass.getThreeDWindowSaveVec()) {
@@ -3459,6 +3496,10 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                         if (gnssIonosphereService != null) {
                             newPanel.setGnssIonosphereService(gnssIonosphereService);
                             newPanel.refreshIonosphereHeatmap();
+                        }
+                        if (gnssSbasService != null) {
+                            newPanel.setGnssSbasService(gnssSbasService);
+                            newPanel.refreshSbasAugmentation();
                         }
                     }
 
@@ -3616,6 +3657,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 closedEarthPanel.setGnssGeometryService(null);
                 closedEarthPanel.setGnssStationService(null);
                 closedEarthPanel.setGnssIonosphereService(null);
+                closedEarthPanel.setGnssSbasService(null);
                 closedEarthPanel.dispose();
                 threeDWindowVec.remove(closedEarthPanel); // remove from Vector
                 System.gc(); // force garbage collection after getting rid of that window
@@ -4241,6 +4283,28 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
             gnssIonosphereService.addListener(gnssIonosphereListener);
             gnssIonosphereService.initializeAtStartup();
         }
+        if (gnssSbasService != null) {
+            this.gnssSbasListener = new SbasListener() {
+                @Override
+                public void onSbasDataChanged() {
+                    forceRepainting();
+                }
+
+                @Override
+                public void onMapOverlayStateChanged(boolean enabled) {
+                    forceRepainting();
+                }
+
+                @Override
+                public void onSbasStatusMessage(String message, boolean isWarning) {
+                    if (message != null && !message.isBlank()) {
+                        setStatusMessage(message);
+                    }
+                }
+            };
+            gnssSbasService.addListener(gnssSbasListener);
+            gnssSbasService.initializeAtStartup();
+        }
     }
 
     private void shutdownLiveAwareness() {
@@ -4270,6 +4334,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         if (gnssIonosphereService != null && gnssIonosphereListener != null) {
             gnssIonosphereService.removeListener(gnssIonosphereListener);
         }
+        if (gnssSbasService != null && gnssSbasListener != null) {
+            gnssSbasService.removeListener(gnssSbasListener);
+        }
         if (SwingUtilities.isEventDispatchThread()) {
             for (J2DEarthPanel panel : twoDWindowVec) {
                 panel.setAwarenessService(null);
@@ -4277,6 +4344,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 panel.setGnssGeometryService(null);
                 panel.setGnssStationService(null);
                 panel.setGnssIonosphereService(null);
+                panel.setGnssSbasService(null);
             }
             for (J2DPolarEarthPanel panel : twoDPolarWindowVec) {
                 panel.setAwarenessService(null);
@@ -4284,12 +4352,14 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 panel.setGnssGeometryService(null);
                 panel.setGnssStationService(null);
                 panel.setGnssIonosphereService(null);
+                panel.setGnssSbasService(null);
             }
             for (J3DEarthPanel panel : threeDWindowVec) {
                 panel.setGnssAwarenessService(null);
                 panel.setGnssGeometryService(null);
                 panel.setGnssStationService(null);
                 panel.setGnssIonosphereService(null);
+                panel.setGnssSbasService(null);
                 panel.dispose();
             }
             for (J3DEarthInternalPanel panel : threeDInternalWindowVec) {
@@ -4297,6 +4367,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                 panel.setGnssGeometryService(null);
                 panel.setGnssStationService(null);
                 panel.setGnssIonosphereService(null);
+                panel.setGnssSbasService(null);
                 panel.dispose();
             }
             if (liveAwarenessFrame != null) {
@@ -4306,6 +4377,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         }
         if (liveAwarenessService != null) {
             liveAwarenessService.shutdown();
+        }
+        if (gnssSbasService != null) {
+            gnssSbasService.shutdown();
         }
         if (gnssIonosphereService != null) {
             gnssIonosphereService.shutdown();
@@ -4402,6 +4476,10 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         return gnssIonosphereService;
     }
 
+    public GnssSbasService getGnssSbasService() {
+        return gnssSbasService;
+    }
+
     public void openOrFocusLiveAwareness(String preferredFeedId) {
         if (liveAwarenessService == null) {
             return;
@@ -4418,6 +4496,7 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                     gnssGeometryService,
                     gnssStationService,
                     gnssIonosphereService,
+                    gnssSbasService,
                     () -> gsHash.values(),
                     this::jumpToEpochMillis,
                     this::centerAllMapsOn,
@@ -4467,20 +4546,35 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
         if (dialog.isSaved()) {
-            handleLiveDataSourcesSaved(liveAwarenessService, gnssIonosphereService);
+            handleLiveDataSourcesSaved(liveAwarenessService, gnssIonosphereService, gnssSbasService);
         }
     }
 
     public static void handleLiveDataSourcesSaved(
             LiveAwarenessService liveSvc, GnssIonosphereService ionoSvc) {
-        if (ionoSvc == null) {
-            return;
-        }
+        handleLiveDataSourcesSaved(liveSvc, ionoSvc, null);
+    }
+
+    public static void handleLiveDataSourcesSaved(
+            LiveAwarenessService liveSvc,
+            GnssIonosphereService ionoSvc,
+            GnssSbasService sbasSvc) {
         AwarenessSettings saved = liveSvc != null ? liveSvc.getSettings() : null;
-        if (saved != null && saved.isGnssFeedEnabled()) {
-            ionoSvc.activate(false);
+        if (ionoSvc != null) {
+            if (saved != null && saved.isGnssFeedEnabled()) {
+                ionoSvc.activate(false);
+            }
+            ionoSvc.refreshNowAsync();
         }
-        ionoSvc.refreshNowAsync();
+        if (sbasSvc != null) {
+            if (saved != null) {
+                sbasSvc.applySettingsSnapshotWithoutSaving(saved);
+                if (saved.isGnssFeedEnabled()) {
+                    sbasSvc.activate(false);
+                }
+            }
+            sbasSvc.refreshNowAsync();
+        }
     }
 
     public void showGnssHelpDialog() {
@@ -4543,6 +4637,13 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                   <li><b>NASA CDDIS Earthdata Token Setup (Optional)</b>: Open <b>Sources</b> &rarr; <b>Ionosphere IONEX / ROTI</b>, enable <i>NASA CDDIS IONEX &amp; IGS ROTI (Earthdata)</i>, select <code>BEARER_TOKEN</code>, and paste your Earthdata token; Bearer tokens are strictly scoped to NASA/Earthdata hosts across redirects.</li>
                   <li><b>Offline Training Scenarios</b>: Select <b>Training: Quiet Solar Day</b> or <b>Training: G4 Geomagnetic Storm</b> in the <b>Ionosphere</b> tab to explore realistic storm TEC, disturbance, space weather, DCB, and ROTI scenarios completely offline without leaking live data.</li>
                   <li><b>Source &amp; Provenance Transparency</b>: Live, Cached, Local, and Training provenance badges appear continuously in the Ionosphere hub header, Active Sources strip, and 2D/Polar/3D map legends (<code>Offline</code>, <code>Cached</code>, <code>LIVE</code>, or <code>TRAINING</code>).</li>
+                </ul>
+                <h3>Layer 5: SBAS Augmentation &amp; Integrity (EGNOS, WAAS, MSAS, GAGAN, SDCM)</h3>
+                <ul>
+                  <li><b>Global 5-System SBAS Coverage</b>: Tracks GEO augmentation satellites, RIMS/WRS reference networks, coverage contours, and live CelesTrak SBAS TLEs plus operator <b>Service Notices</b> and status feeds for <b>EGNOS</b>, <b>WAAS</b>, <b>MSAS</b>, <b>GAGAN</b>, and <b>SDCM</b>.</li>
+                  <li><b>RTCA DO-229 Protection Levels &amp; Alert Limits</b>: Evaluates fault-free <code>HPL</code> / <code>VPL</code> against aviation alert limits (<code>HAL</code> / <code>VAL</code> for <b>NPA</b>, <b>APV-I</b>, <b>LPV</b>, <b>LPV-200</b>, and <b>CAT-I</b>), strictly excluding <code>MT 0</code> test GEOs and <code>UDREI &ge; 14</code> satellites, and coupling Layer 4 geomagnetic storms into Nominal SDD <code>GIVEI</code> inflation.</li>
+                  <li><b>EMS &amp; NMEA Import</b>: Import CRC-24Q-verified RTCA DO-229 <b>EMS</b> correction archives (MT 0&ndash;27 fast, long-term, and IGP grids) or receiver <b>NMEA</b> integrity logs (<code>GGA</code>, <code>GSA</code>, <code>GST</code>, <code>GBS</code>) for receiver-reported protection bounds.</li>
+                  <li><b>Training Scenarios &amp; Map Overlays</b>: Run offline <b>Training Scenarios</b> (<i>EGNOS Nominal Europe</i>, <i>EGNOS Storm / Degraded</i>, <i>WAAS Nominal North America</i>) and toggle SBAS availability grids, footprints, RIMS/WRS pins, IGP grids, and GEO nadir rays across 2D, Polar, and 3D views with continuous provenance badges.</li>
                 </ul>
                 </body></html>
                 """;
@@ -4609,12 +4710,14 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
                         panel.refreshGnssOverlay(simMillis);
                         panel.refreshGnssDopHeatmap(simMillis);
                         panel.refreshIonosphereHeatmap();
+                        panel.refreshSbasAugmentation();
                     }
                     for (J3DEarthInternalPanel panel : threeDInternalWindowVec) {
                         panel.refreshLaunchOverlay(simMillis);
                         panel.refreshGnssOverlay(simMillis);
                         panel.refreshGnssDopHeatmap(simMillis);
                         panel.refreshIonosphereHeatmap();
+                        panel.refreshSbasAugmentation();
                     }
                 });
     }

@@ -19,7 +19,10 @@ public class DataSourceConfig {
         GNSS_OBSERVATION_ARCHIVE,
         IONOSPHERE_TEC_REALTIME,
         IONOSPHERE_IONEX_ARCHIVE,
-        SPACE_WEATHER_INDICES
+        SPACE_WEATHER_INDICES,
+        SBAS_ORBITS_TLE,
+        SBAS_OPERATOR_STATUS,
+        SBAS_MESSAGE_ARCHIVE
     }
 
     private String id = "";

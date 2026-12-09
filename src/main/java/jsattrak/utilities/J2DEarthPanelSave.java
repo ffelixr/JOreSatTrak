@@ -83,6 +83,7 @@ public class J2DEarthPanelSave implements Serializable
     private Boolean showGnssDopHeatmap = Boolean.TRUE;
     private Boolean showGnssStations = Boolean.TRUE;
     private Boolean showIonosphereHeatmap = Boolean.TRUE;
+    private Boolean showSbasAugmentation = Boolean.TRUE;
 
     // renderable objects
     Vector<JSatTrakRenderable> renderableObjects; //added 21 March 2009 -- bug to save coverage anaylsis and other renderables
@@ -141,6 +142,7 @@ public class J2DEarthPanelSave implements Serializable
         showGnssDopHeatmap = Boolean.valueOf(panel.isShowGnssDopHeatmap());
         showGnssStations = Boolean.valueOf(panel.isShowGnssStations());
         showIonosphereHeatmap = Boolean.valueOf(panel.isShowIonosphereHeatmap());
+        showSbasAugmentation = Boolean.valueOf(panel.isShowSbasAugmentation());
          
     } // J2DEarthPanelSave constructor
 
@@ -213,6 +215,21 @@ public class J2DEarthPanelSave implements Serializable
     {
         return saved == null || saved.booleanValue();
     }
+
+    public Boolean getShowSbasAugmentation()
+    {
+        return showSbasAugmentation;
+    }
+
+    public void setShowSbasAugmentation(Boolean showSbasAugmentation)
+    {
+        this.showSbasAugmentation = showSbasAugmentation;
+    }
+
+    public static boolean resolveShowSbasAugmentationDefault(Boolean saved)
+    {
+        return saved == null || saved.booleanValue();
+    }
     
     // OUTPUT function, save data from this object back to a new j2dearthpanel and internal frame
     public void copySettings2PanelAndFrame(J2DEarthPanel newPanel, JInternalFrame iframe)
@@ -276,6 +293,7 @@ public class J2DEarthPanelSave implements Serializable
         newPanel.setShowGnssDopHeatmap(resolveShowGnssDopHeatmapDefault(showGnssDopHeatmap));
         newPanel.setShowGnssStations(resolveShowGnssStationsDefault(showGnssStations));
         newPanel.setShowIonosphereHeatmap(resolveShowIonosphereHeatmapDefault(showIonosphereHeatmap));
+        newPanel.setShowSbasAugmentation(resolveShowSbasAugmentationDefault(showSbasAugmentation));
 
     }  
 } //J2DEarthPanelSave class
