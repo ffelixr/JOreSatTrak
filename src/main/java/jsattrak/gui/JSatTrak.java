@@ -1561,7 +1561,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
     private void aboutMenuItemActionPerformed(java.awt.event.ActionEvent evt)// GEN-FIRST:event_aboutMenuItemActionPerformed
     {// GEN-HEADEREND:event_aboutMenuItemActionPerformed
      // Show about menu
-        AboutDialog ad = new AboutDialog(versionStringJOreSatTrak, this, gov.nasa.worldwind.Version.getVersion(),
+        AboutDialog ad = new AboutDialog(versionStringJOreSatTrak, this,
+                "JSatTrak " + versionString.replaceAll("\\s+", " ").trim(),
+                gov.nasa.worldwind.Version.getVersion(),
                 getOrekitVersion());
 
         setLookandFeel(ad);
