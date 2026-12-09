@@ -98,10 +98,20 @@ public class SbasOverlay2DRenderer {
         }
     }
 
-    private volatile SbasAvailabilityGrid cachedGrid;
-    private volatile SbasAlertLimitProfile cachedProfile;
-    private volatile double cachedOpacity = -1.0;
-    private volatile BufferedImage cachedAvailabilityImage;
+    private record AvailabilityImageCache(
+            SbasAvailabilityGrid grid,
+            SbasAlertLimitProfile profile,
+            double opacity,
+            BufferedImage image) {
+        boolean matches(SbasAvailabilityGrid g, SbasAlertLimitProfile p, double op) {
+            return grid == g
+                    && profile == p
+                    && Math.abs(opacity - op) < 1e-4
+                    && image != null;
+        }
+    }
+
+    private volatile AvailabilityImageCache availabilityImageCache;
 
     private volatile PolarDiscCache northPolarCache;
     private volatile PolarDiscCache southPolarCache;
@@ -840,17 +850,12 @@ public class SbasOverlay2DRenderer {
             SbasAlertLimitProfile profile,
             double opacity) {
         SbasAlertLimitProfile effProfile = profile != null ? profile : grid.getProfile();
-        if (this.cachedGrid == grid
-                && this.cachedProfile == effProfile
-                && Math.abs(this.cachedOpacity - opacity) < 1e-4
-                && this.cachedAvailabilityImage != null) {
-            return this.cachedAvailabilityImage;
+        AvailabilityImageCache existing = this.availabilityImageCache;
+        if (existing != null && existing.matches(grid, effProfile, opacity)) {
+            return existing.image();
         }
         BufferedImage rendered = renderAvailabilityRgba(grid, effProfile, opacity);
-        this.cachedGrid = grid;
-        this.cachedProfile = effProfile;
-        this.cachedOpacity = opacity;
-        this.cachedAvailabilityImage = rendered;
+        this.availabilityImageCache = new AvailabilityImageCache(grid, effProfile, opacity, rendered);
         return rendered;
     }
 

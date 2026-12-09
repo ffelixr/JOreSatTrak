@@ -2,10 +2,13 @@ package jsattrak.awareness.gnss.sbas.analysis;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.LongFunction;
 import jsattrak.awareness.gnss.GnssConstellation;
 import jsattrak.awareness.gnss.GnssDisplayStatus;
@@ -17,6 +20,7 @@ import jsattrak.awareness.gnss.ionosphere.SpaceWeatherSnapshot.DisturbanceLevel;
 import jsattrak.awareness.gnss.ionosphere.analysis.IppSlantTecCalculator;
 import jsattrak.awareness.gnss.sbas.SbasAlertLimitProfile;
 import jsattrak.awareness.gnss.sbas.SbasCatalogSeed;
+import jsattrak.awareness.gnss.sbas.SbasGeoSatellite;
 import jsattrak.awareness.gnss.sbas.SbasIntegrityMode;
 import jsattrak.awareness.gnss.sbas.SbasSystem;
 import jsattrak.awareness.gnss.sbas.io.SbasCorrectionSnapshot;
@@ -200,6 +204,23 @@ public final class SbasProtectionLevelCalculator {
     }
 
     /**
+     * Returns the set of {@link SbasSystem}s having at least one usable non-{@code MT 0} GEO in
+     * {@code seed} (or all systems if {@code seed} has no seed GEO entries).
+     */
+    public static Set<SbasSystem> usableSystemsFromSeed(SbasCatalogSeed seed) {
+        if (seed == null || seed.getSeedGeos().isEmpty()) {
+            return Collections.unmodifiableSet(EnumSet.allOf(SbasSystem.class));
+        }
+        EnumSet<SbasSystem> usable = EnumSet.noneOf(SbasSystem.class);
+        for (SbasGeoSatellite geo : seed.getSeedGeos()) {
+            if (geo != null && geo.system() != null && !geo.mt0TestMode() && geo.status().isUsable()) {
+                usable.add(geo.system());
+            }
+        }
+        return usable.isEmpty() ? Set.of() : Collections.unmodifiableSet(usable);
+    }
+
+    /**
      * Computes an instantaneous RTCA DO-229 protection level solution for one observer, system,
      * alert profile, integrity mode, and sky snapshot.
      */
@@ -215,19 +236,53 @@ public final class SbasProtectionLevelCalculator {
             DisturbanceLevel stormLevel,
             double elevationMaskDeg,
             boolean allowIllustrativeSky) {
+        return computePointSolution(
+                epochMillis,
+                observer,
+                system,
+                profile,
+                mode,
+                corrections,
+                skyPoints,
+                catalogSeed,
+                stormLevel,
+                elevationMaskDeg,
+                allowIllustrativeSky,
+                null);
+    }
+
+    /**
+     * Computes an instantaneous RTCA DO-229 protection level solution for one observer, system,
+     * alert profile, integrity mode, and sky snapshot, gating {@code NOMINAL_SDD} on
+     * {@code usableNominalSystems} (systems with at least one operational/degraded non-{@code MT 0} GEO).
+     */
+    public static SbasProtectionLevelSolution computePointSolution(
+            long epochMillis,
+            GnssObserverPosition observer,
+            SbasSystem system,
+            SbasAlertLimitProfile profile,
+            SbasIntegrityMode mode,
+            SbasCorrectionSnapshot corrections,
+            List<SatelliteSkyPoint> skyPoints,
+            SbasCatalogSeed catalogSeed,
+            DisturbanceLevel stormLevel,
+            double elevationMaskDeg,
+            boolean allowIllustrativeSky,
+            Set<SbasSystem> usableNominalSystems) {
         SbasAlertLimitProfile effectiveProfile = profile != null ? profile : SbasAlertLimitProfile.LPV_200;
         SbasIntegrityMode effectiveMode = mode != null ? mode : SbasIntegrityMode.NOMINAL_SDD;
         double effectiveMaskDeg = Double.isFinite(elevationMaskDeg)
                 ? Math.max(0.0, elevationMaskDeg) : DEFAULT_ELEVATION_MASK_DEG;
 
-        if (observer == null) {
+        if (observer == null || !Double.isFinite(observer.latDeg()) || !Double.isFinite(observer.lonDeg())) {
             return SbasProtectionLevelSolution.unavailable(
-                    epochMillis, null, system, effectiveProfile, effectiveMode,
+                    epochMillis, observer, system, effectiveProfile, effectiveMode,
                     "Observer position unavailable", 0, 0, false, "", List.of());
         }
 
         SbasCatalogSeed effectiveSeed = catalogSeed != null ? catalogSeed : DefaultSeedHolder.INSTANCE;
-        SbasSystem effectiveSystem = resolveSystem(system, effectiveSeed, observer, corrections);
+        Set<SbasSystem> usableSystems = resolveUsableNominalSystems(usableNominalSystems, effectiveSeed);
+        SbasSystem effectiveSystem = resolveSystem(system, effectiveSeed, observer, corrections, usableSystems);
         String coverageTier = effectiveSeed.highestTierAt(effectiveSystem, observer.latDeg(), observer.lonDeg())
                 .orElse("Outside coverage");
 
@@ -260,6 +315,12 @@ public final class SbasProtectionLevelCalculator {
         }
 
         if (effectiveMode == SbasIntegrityMode.NOMINAL_SDD) {
+            if (!usableSystems.contains(effectiveSystem)) {
+                return SbasProtectionLevelSolution.unavailable(
+                        epochMillis, observer, effectiveSystem, effectiveProfile, effectiveMode,
+                        "No operational non-MT0 GEO for " + effectiveSystem.displayName(),
+                        0, 0, stormCoupled, coverageTier, List.of());
+            }
             if (!effectiveSeed.isCovered(effectiveSystem, observer.latDeg(), observer.lonDeg())) {
                 return SbasProtectionLevelSolution.unavailable(
                         epochMillis, observer, effectiveSystem, effectiveProfile, effectiveMode,
@@ -464,6 +525,39 @@ public final class SbasProtectionLevelCalculator {
             DisturbanceLevel stormLevel,
             double elevationMaskDeg,
             boolean allowIllustrativeSky) {
+        return compute24hTimeline(
+                centerEpochMillis,
+                observer,
+                system,
+                profile,
+                mode,
+                corrections,
+                skyProvider,
+                catalogSeed,
+                stormLevel,
+                elevationMaskDeg,
+                allowIllustrativeSky,
+                null);
+    }
+
+    /**
+     * Evaluates a 24-hour protection-level timeline ({@code 145} samples at {@code 10 min} steps,
+     * {@code -6h .. +18h} around {@code centerEpochMillis}), gating {@code NOMINAL_SDD} on
+     * {@code usableNominalSystems}.
+     */
+    public static List<SbasTimelineSample> compute24hTimeline(
+            long centerEpochMillis,
+            GnssObserverPosition observer,
+            SbasSystem system,
+            SbasAlertLimitProfile profile,
+            SbasIntegrityMode mode,
+            SbasCorrectionSnapshot corrections,
+            LongFunction<List<SatelliteSkyPoint>> skyProvider,
+            SbasCatalogSeed catalogSeed,
+            DisturbanceLevel stormLevel,
+            double elevationMaskDeg,
+            boolean allowIllustrativeSky,
+            Set<SbasSystem> usableNominalSystems) {
         long startMillis = centerEpochMillis - SERIES_LOOKBACK_MILLIS;
         List<SbasTimelineSample> samples = new ArrayList<>(SERIES_SAMPLE_COUNT);
         for (int i = 0; i < SERIES_SAMPLE_COUNT; i++) {
@@ -471,7 +565,7 @@ public final class SbasProtectionLevelCalculator {
             List<SatelliteSkyPoint> sky = skyProvider != null ? skyProvider.apply(epoch) : List.of();
             SbasProtectionLevelSolution sol = computePointSolution(
                     epoch, observer, system, profile, mode, corrections, sky,
-                    catalogSeed, stormLevel, elevationMaskDeg, allowIllustrativeSky);
+                    catalogSeed, stormLevel, elevationMaskDeg, allowIllustrativeSky, usableNominalSystems);
             samples.add(SbasTimelineSample.fromSolution(sol));
         }
         return List.copyOf(samples);
@@ -503,7 +597,39 @@ public final class SbasProtectionLevelCalculator {
                 stormLevel,
                 elevationMaskDeg,
                 allowIllustrativeSky,
-                DEFAULT_GRID_RESOLUTION_DEG);
+                DEFAULT_GRID_RESOLUTION_DEG,
+                null);
+    }
+
+    /**
+     * Computes a global {@code 5° × 5°} protection level and alert-limit availability grid
+     * from Layer 2 ECEF satellite positions, gating {@code NOMINAL_SDD} on {@code usableNominalSystems}.
+     */
+    public static SbasAvailabilityGrid computeAvailabilityGrid(
+            long epochMillis,
+            SbasSystem system,
+            SbasAlertLimitProfile profile,
+            SbasIntegrityMode mode,
+            SbasCorrectionSnapshot corrections,
+            List<GnssDopCalculator.CandidateSatellite> candidates,
+            SbasCatalogSeed catalogSeed,
+            DisturbanceLevel stormLevel,
+            double elevationMaskDeg,
+            boolean allowIllustrativeSky,
+            Set<SbasSystem> usableNominalSystems) {
+        return computeAvailabilityGrid(
+                epochMillis,
+                system,
+                profile,
+                mode,
+                corrections,
+                candidates,
+                catalogSeed,
+                stormLevel,
+                elevationMaskDeg,
+                allowIllustrativeSky,
+                DEFAULT_GRID_RESOLUTION_DEG,
+                usableNominalSystems);
     }
 
     /**
@@ -531,7 +657,8 @@ public final class SbasProtectionLevelCalculator {
                 stormLevel,
                 elevationMaskDeg,
                 allowIllustrativeSky,
-                DEFAULT_GRID_RESOLUTION_DEG);
+                DEFAULT_GRID_RESOLUTION_DEG,
+                null);
     }
 
     /**
@@ -549,6 +676,38 @@ public final class SbasProtectionLevelCalculator {
             double elevationMaskDeg,
             boolean allowIllustrativeSky,
             double resolutionDeg) {
+        return computeAvailabilityGrid(
+                epochMillis,
+                system,
+                profile,
+                mode,
+                corrections,
+                candidates,
+                catalogSeed,
+                stormLevel,
+                elevationMaskDeg,
+                allowIllustrativeSky,
+                resolutionDeg,
+                null);
+    }
+
+    /**
+     * Computes a global lat/lon SBAS availability grid at {@code resolutionDeg} spacing,
+     * gating {@code NOMINAL_SDD} on {@code usableNominalSystems}.
+     */
+    public static SbasAvailabilityGrid computeAvailabilityGrid(
+            long epochMillis,
+            SbasSystem system,
+            SbasAlertLimitProfile profile,
+            SbasIntegrityMode mode,
+            SbasCorrectionSnapshot corrections,
+            List<GnssDopCalculator.CandidateSatellite> candidates,
+            SbasCatalogSeed catalogSeed,
+            DisturbanceLevel stormLevel,
+            double elevationMaskDeg,
+            boolean allowIllustrativeSky,
+            double resolutionDeg,
+            Set<SbasSystem> usableNominalSystems) {
         double res = (Double.isFinite(resolutionDeg) && resolutionDeg > 0.0)
                 ? resolutionDeg : DEFAULT_GRID_RESOLUTION_DEG;
         int latRows = Math.max(1, (int) Math.round(180.0 / res));
@@ -560,6 +719,7 @@ public final class SbasProtectionLevelCalculator {
         double effectiveMaskDeg = Double.isFinite(elevationMaskDeg)
                 ? Math.max(0.0, elevationMaskDeg) : DEFAULT_ELEVATION_MASK_DEG;
         SbasCatalogSeed effectiveSeed = catalogSeed != null ? catalogSeed : DefaultSeedHolder.INSTANCE;
+        Set<SbasSystem> usableSystems = resolveUsableNominalSystems(usableNominalSystems, effectiveSeed);
 
         int stormInflation = (effectiveMode == SbasIntegrityMode.NOMINAL_SDD)
                 ? stormGiveiInflation(stormLevel) : 0;
@@ -577,7 +737,9 @@ public final class SbasProtectionLevelCalculator {
 
         boolean globalInvalid = (corrections != null && corrections.mt0TestMode())
                 || effectiveMode == SbasIntegrityMode.NMEA_RECEIVER
-                || (effectiveMode != SbasIntegrityMode.NOMINAL_SDD && corrections == null);
+                || (effectiveMode != SbasIntegrityMode.NOMINAL_SDD && corrections == null)
+                || (effectiveMode == SbasIntegrityMode.NOMINAL_SDD && system != null && !usableSystems.contains(system))
+                || (effectiveMode == SbasIntegrityMode.NOMINAL_SDD && system == null && usableSystems.isEmpty());
         if (globalInvalid) {
             return new SbasAvailabilityGrid(
                     epochMillis, res, effectiveMaskDeg, system, effectiveProfile, effectiveMode,
@@ -691,11 +853,11 @@ public final class SbasProtectionLevelCalculator {
                 SbasSystem cellSystem = system;
                 if (effectiveMode == SbasIntegrityMode.NOMINAL_SDD) {
                     if (cellSystem != null) {
-                        if (!effectiveSeed.isCovered(cellSystem, latDeg, lonDeg)) {
+                        if (!usableSystems.contains(cellSystem) || !effectiveSeed.isCovered(cellSystem, latDeg, lonDeg)) {
                             continue;
                         }
                     } else {
-                        cellSystem = bestCoveringSystem(effectiveSeed, latDeg, lonDeg);
+                        cellSystem = bestCoveringUsableSystem(effectiveSeed, latDeg, lonDeg, usableSystems);
                         if (cellSystem == null) {
                             continue;
                         }
@@ -827,19 +989,46 @@ public final class SbasProtectionLevelCalculator {
         return fltVar + uireVar + airSigma * airSigma + tropoSigma * tropoSigma;
     }
 
+    private static Set<SbasSystem> resolveUsableNominalSystems(
+            Set<SbasSystem> usableNominalSystems, SbasCatalogSeed effectiveSeed) {
+        return usableNominalSystems != null
+                ? usableNominalSystems
+                : usableSystemsFromSeed(effectiveSeed);
+    }
+
     private static SbasSystem resolveSystem(
             SbasSystem requested,
             SbasCatalogSeed seed,
             GnssObserverPosition observer,
-            SbasCorrectionSnapshot corrections) {
+            SbasCorrectionSnapshot corrections,
+            Set<SbasSystem> usableSystems) {
         if (requested != null) {
             return requested;
         }
         if (corrections != null && corrections.system() != null) {
             return corrections.system();
         }
+        SbasSystem coveringUsable = bestCoveringUsableSystem(seed, observer.latDeg(), observer.lonDeg(), usableSystems);
+        if (coveringUsable != null) {
+            return coveringUsable;
+        }
         SbasSystem covering = bestCoveringSystem(seed, observer.latDeg(), observer.lonDeg());
         return covering != null ? covering : SbasSystem.EGNOS;
+    }
+
+    private static SbasSystem bestCoveringUsableSystem(
+            SbasCatalogSeed seed, double latDeg, double lonDeg, Set<SbasSystem> usableSystems) {
+        SbasSystem best = null;
+        int bestUdrei = Integer.MAX_VALUE;
+        for (SbasSystem candidate : SbasSystem.values()) {
+            if (usableSystems.contains(candidate) && seed.isCovered(candidate, latDeg, lonDeg)) {
+                if (best == null || candidate.nominalUdrei() < bestUdrei) {
+                    best = candidate;
+                    bestUdrei = candidate.nominalUdrei();
+                }
+            }
+        }
+        return best;
     }
 
     private static SbasSystem bestCoveringSystem(SbasCatalogSeed seed, double latDeg, double lonDeg) {
@@ -942,7 +1131,7 @@ public final class SbasProtectionLevelCalculator {
         double[] sv = svd.getSingularValues();
         double maxSv = sv[0];
         double minSv = sv[3];
-        if (!Double.isFinite(minSv) || minSv < MIN_SINGULAR_VALUE) {
+        if (!Double.isFinite(maxSv) || maxSv <= 0.0 || !Double.isFinite(minSv) || minSv < MIN_SINGULAR_VALUE) {
             return null;
         }
         if (maxSv / minSv > MAX_CONDITION_NUMBER) {

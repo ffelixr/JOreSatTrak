@@ -158,6 +158,20 @@ public class SbasAugmentationLayer extends RenderableLayer {
         }
     }
 
+    void setEnabled(boolean enabled, long simEpochMillis) {
+        super.setEnabled(enabled);
+        if (!enabled) {
+            synchronized (renderLock) {
+                this.lastSimEpochMillis = simEpochMillis;
+                this.hasRebuildEpoch = true;
+                this.provenanceAnnotation = null;
+                removeAllRenderables();
+            }
+            return;
+        }
+        rebuildRenderables(simEpochMillis);
+    }
+
     @Override
     public int getNumRenderables() {
         synchronized (renderLock) {
@@ -857,10 +871,11 @@ public class SbasAugmentationLayer extends RenderableLayer {
             if (layer == null) {
                 return;
             }
-            layer.setEnabled(enabled);
+            long epoch;
             synchronized (stateLock) {
-                layer.rebuildRenderables(this.lastSimEpochMillis);
+                epoch = this.lastSimEpochMillis;
             }
+            layer.setEnabled(enabled, epoch);
             if (wwd != null) {
                 wwd.redraw();
             }

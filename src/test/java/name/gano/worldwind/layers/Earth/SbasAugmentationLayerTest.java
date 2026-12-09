@@ -324,6 +324,25 @@ class SbasAugmentationLayerTest {
             cb.setSelected(true);
             applyBtn.doClick();
             assertTrue(comp.isShowSbasAugmentation(), "Apply must persist checked state to 3D component");
+
+            // Enabling showSbasAugmentation on ViewCoordinator must trigger exactly one rebuildRenderables pass
+            AtomicInteger rebuildCount = new AtomicInteger();
+            SbasAugmentationLayer countedLayer = new SbasAugmentationLayer(null) {
+                @Override
+                public void rebuildRenderables(long simEpochMillis) {
+                    rebuildCount.incrementAndGet();
+                    super.rebuildRenderables(simEpochMillis);
+                }
+            };
+            SbasAugmentationLayer.ViewCoordinator countedCoord =
+                    new SbasAugmentationLayer.ViewCoordinator(stubWwd, countedLayer, FIXED_NOW);
+            countedCoord.setGnssSbasService(sbas);
+            countedCoord.setShowSbasAugmentation(false);
+            rebuildCount.set(0);
+            countedCoord.setShowSbasAugmentation(true);
+            assertEquals(1, rebuildCount.get(),
+                    "setShowSbasAugmentation(true) must rebuild renderables once, not twice");
+            countedCoord.dispose();
         } finally {
             harness.shutdown();
         }

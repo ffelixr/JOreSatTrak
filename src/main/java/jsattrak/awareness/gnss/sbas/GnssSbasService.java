@@ -8,7 +8,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -111,7 +113,8 @@ public class GnssSbasService implements AwarenessFeed {
             double elevMaskDeg,
             boolean useIllustrativeSky,
             long geometryVersion,
-            SbasTrainingScenarios.ScenarioId trainingScenarioId) {
+            SbasTrainingScenarios.ScenarioId trainingScenarioId,
+            Set<SbasSystem> usableNominalSystems) {
     }
 
     private record AnalyticsTaskSpec(
@@ -126,7 +129,8 @@ public class GnssSbasService implements AwarenessFeed {
             DisturbanceLevel stormLevel,
             double elevMaskDeg,
             boolean allowIllustrativeSky,
-            List<SatelliteSkyPoint> fallbackSkyPoints) {
+            List<SatelliteSkyPoint> fallbackSkyPoints,
+            Set<SbasSystem> usableNominalSystems) {
     }
 
     private record SkyResolution(
@@ -193,7 +197,6 @@ public class GnssSbasService implements AwarenessFeed {
     private Map<Integer, SbasDataClient.TleEntry> cachedTles = Map.of();
     private Map<Integer, SbasDataClient.TleEntry> liveTles = Map.of();
     private String liveTleSourceLabel = "";
-    private boolean tlesFromCache = false;
 
     private Map<Integer, GeoOperatorUpdate> cachedOperatorUpdates = Map.of();
     private Map<Integer, GeoOperatorUpdate> liveOperatorUpdates = Map.of();
@@ -926,9 +929,10 @@ public class GnssSbasService implements AwarenessFeed {
             this.integrityMode = SbasIntegrityMode.EMS_DECODED;
             if (this.selectedSystem != null) {
                 boolean hasMatchingSystem = byPrn.values().stream()
-                        .anyMatch(s -> s.system() == this.selectedSystem);
+                        .anyMatch(s -> s.crcValidFrames() > 0 && s.system() == this.selectedSystem);
                 if (!hasMatchingSystem) {
                     byPrn.values().stream()
+                            .filter(s -> s.crcValidFrames() > 0)
                             .map(SbasCorrectionSnapshot::system)
                             .filter(Objects::nonNull)
                             .findFirst()
@@ -1266,6 +1270,9 @@ public class GnssSbasService implements AwarenessFeed {
         GnssObserverPosition obs = st != null ? st.observer() : geometryService.getObserver();
         SbasCorrectionSnapshot corr = st != null ? st.activeCorrections() : null;
         DisturbanceLevel storm = resolveStormLevelForModeLocked();
+        Set<SbasSystem> usableNominalSystems = st != null
+                ? resolveUsableNominalSystems(st.geoSatellites())
+                : SbasProtectionLevelCalculator.usableSystemsFromSeed(catalogSeed);
         return new AnalyticsKey(
                 bucket,
                 this.selectedSystem,
@@ -1277,7 +1284,8 @@ public class GnssSbasService implements AwarenessFeed {
                 this.elevationMaskDeg,
                 this.useIllustrativeSky,
                 geometryVersion.get(),
-                this.integrityMode == SbasIntegrityMode.TRAINING_SCENARIO ? this.activeTrainingId : null);
+                this.integrityMode == SbasIntegrityMode.TRAINING_SCENARIO ? this.activeTrainingId : null,
+                usableNominalSystems);
     }
 
     private AnalyticsTaskSpec rebuildDerivedStateLocked() {
@@ -1328,6 +1336,7 @@ public class GnssSbasService implements AwarenessFeed {
 
         List<SbasGeoSatellite> geos = buildGeoSatellitesLocked(
                 epochMillis, observer, modeSnapshots, training, localEmsActive);
+        Set<SbasSystem> usableNominalSystems = resolveUsableNominalSystems(geos);
 
         List<SbasServiceNotice> notices;
         if (training) {
@@ -1366,7 +1375,8 @@ public class GnssSbasService implements AwarenessFeed {
                     catalogSeed,
                     stormLevel,
                     this.elevationMaskDeg,
-                    allowIllustrative);
+                    allowIllustrative,
+                    usableNominalSystems);
         }
 
         SbasProvenance provenance = buildProvenanceLocked(
@@ -1391,7 +1401,8 @@ public class GnssSbasService implements AwarenessFeed {
                 this.elevationMaskDeg,
                 this.useIllustrativeSky,
                 geometryVersion.get(),
-                training ? activeTrainingId : null);
+                training ? activeTrainingId : null,
+                usableNominalSystems);
 
         List<SbasTimelineSample> timeline = List.of();
         SbasAvailabilityGrid grid = null;
@@ -1402,7 +1413,7 @@ public class GnssSbasService implements AwarenessFeed {
         } else {
             // Preserve existing timeline/grid only when merely moving in time or refreshing Layer-2
             // orbits within the exact same profile, mask, illustrative setting, mode, system, observer,
-            // corrections, and storm level; otherwise clear immediately so stale analytics never leak.
+            // corrections, storm level, and usable GEO set; otherwise clear immediately so stale analytics never leak.
             boolean compatiblePrevious = this.completedAnalyticsKey != null
                     && this.completedAnalyticsKey.mode() == nextKey.mode()
                     && this.completedAnalyticsKey.selectedSystem() == nextKey.selectedSystem()
@@ -1412,7 +1423,8 @@ public class GnssSbasService implements AwarenessFeed {
                     && Objects.equals(this.completedAnalyticsKey.observer(), nextKey.observer())
                     && this.completedAnalyticsKey.stormLevel() == nextKey.stormLevel()
                     && Double.compare(this.completedAnalyticsKey.elevMaskDeg(), nextKey.elevMaskDeg()) == 0
-                    && this.completedAnalyticsKey.useIllustrativeSky() == nextKey.useIllustrativeSky();
+                    && this.completedAnalyticsKey.useIllustrativeSky() == nextKey.useIllustrativeSky()
+                    && Objects.equals(this.completedAnalyticsKey.usableNominalSystems(), nextKey.usableNominalSystems());
             if (compatiblePrevious) {
                 timeline = this.cachedTimeline24h;
                 grid = this.cachedAvailabilityGrid;
@@ -1438,7 +1450,8 @@ public class GnssSbasService implements AwarenessFeed {
                         training || this.useIllustrativeSky,
                         training && activeTrainingBundle != null
                                 ? adaptFallbackSkyPoints(activeTrainingBundle.fallbackSkyPoints())
-                                : List.of());
+                                : List.of(),
+                        usableNominalSystems);
             }
         }
 
@@ -1474,7 +1487,20 @@ public class GnssSbasService implements AwarenessFeed {
                 training || key.useIllustrativeSky(),
                 training && activeTrainingBundle != null
                         ? adaptFallbackSkyPoints(activeTrainingBundle.fallbackSkyPoints())
-                        : List.of());
+                        : List.of(),
+                key.usableNominalSystems());
+    }
+
+    private static Set<SbasSystem> resolveUsableNominalSystems(List<SbasGeoSatellite> geos) {
+        EnumSet<SbasSystem> usable = EnumSet.noneOf(SbasSystem.class);
+        if (geos != null) {
+            for (SbasGeoSatellite g : geos) {
+                if (g != null && g.system() != null && !g.mt0TestMode() && g.status().isUsable()) {
+                    usable.add(g.system());
+                }
+            }
+        }
+        return usable.isEmpty() ? Set.of() : Collections.unmodifiableSet(usable);
     }
 
     private List<SbasGeoSatellite> buildGeoSatellitesLocked(
@@ -1566,10 +1592,15 @@ public class GnssSbasService implements AwarenessFeed {
                     mt0 = true;
                     status = SbasGeoStatus.TEST_DO_NOT_USE;
                     statusDetail = training ? "MT 0 Test / Do Not Use (Training)" : "MT 0 Test / Do Not Use (EMS)";
-                } else if (training || localEmsActive) {
+                } else if (snap.crcValidFrames() > 0 && (training || localEmsActive)) {
                     mt0 = false;
                     status = SbasGeoStatus.OPERATIONAL;
                     statusDetail = training ? "Operational (Training EMS)" : "Operational (Local EMS)";
+                } else if (snap.crcValidFrames() == 0 && (training || localEmsActive)) {
+                    if (!mt0) {
+                        status = SbasGeoStatus.UNKNOWN;
+                        statusDetail = "Unverified EMS (" + snap.crcRejectedFrames() + " CRC rejected)";
+                    }
                 }
             }
 
@@ -1684,6 +1715,18 @@ public class GnssSbasService implements AwarenessFeed {
                 : ("NMEA Fix (Q=" + log.fixQuality() + ")");
         int validSvs = log.numSatellitesUsed() > 0 ? log.numSatellitesUsed() : log.usedPrns().size();
         int totalSvs = Math.max(validSvs, log.usedPrns().size());
+
+        if (log.fixQuality() <= 0) {
+            return SbasProtectionLevelSolution.unavailable(
+                    epochMillis, nmeaObs, system, effectiveProfile, SbasIntegrityMode.NMEA_RECEIVER,
+                    "NMEA fix invalid (Q=" + log.fixQuality() + ")", validSvs, totalSvs, false, tier, List.of());
+        }
+        if (!log.isSbasFixActive()) {
+            return SbasProtectionLevelSolution.unavailable(
+                    epochMillis, nmeaObs, system, effectiveProfile, SbasIntegrityMode.NMEA_RECEIVER,
+                    "NMEA fix not SBAS-augmented (Q=" + log.fixQuality() + ")",
+                    validSvs, totalSvs, false, tier, List.of());
+        }
 
         boolean hasHoriz = Double.isFinite(log.estimatedHplMeters());
         if (!hasHoriz) {
@@ -1916,10 +1959,17 @@ public class GnssSbasService implements AwarenessFeed {
         }
         List<SbasCorrectionSnapshot> candidates = snapshots.values().stream()
                 .filter(Objects::nonNull)
+                .filter(s -> s.crcValidFrames() > 0)
                 .filter(s -> system == null || s.system() == system)
                 .toList();
         if (candidates.isEmpty()) {
-            candidates = List.copyOf(snapshots.values());
+            candidates = snapshots.values().stream()
+                    .filter(Objects::nonNull)
+                    .filter(s -> s.crcValidFrames() > 0)
+                    .toList();
+        }
+        if (candidates.isEmpty()) {
+            return null;
         }
         SbasCorrectionSnapshot best = null;
         for (SbasCorrectionSnapshot s : candidates) {
@@ -2097,7 +2147,8 @@ public class GnssSbasService implements AwarenessFeed {
                     catalogSeed,
                     spec.stormLevel(),
                     spec.elevMaskDeg(),
-                    spec.allowIllustrativeSky());
+                    spec.allowIllustrativeSky(),
+                    spec.usableNominalSystems());
 
             if (shutdown || spec.generation() != analyticsGeneration.get()) {
                 return;
@@ -2113,7 +2164,8 @@ public class GnssSbasService implements AwarenessFeed {
                     catalogSeed,
                     spec.stormLevel(),
                     spec.elevMaskDeg(),
-                    spec.allowIllustrativeSky());
+                    spec.allowIllustrativeSky(),
+                    spec.usableNominalSystems());
         }
 
         if (shutdown || spec.generation() != analyticsGeneration.get()) {
@@ -2155,13 +2207,9 @@ public class GnssSbasService implements AwarenessFeed {
             boolean cacheFallback = result.tleSourceLabel().startsWith("Cached");
             if (cacheFallback) {
                 this.cachedTles = result.sbasTles();
-                if (this.liveTles.isEmpty()) {
-                    this.tlesFromCache = true;
-                }
             } else {
                 this.liveTles = result.sbasTles();
                 this.liveTleSourceLabel = result.tleSourceLabel();
-                this.tlesFromCache = false;
             }
         }
 
@@ -2178,9 +2226,7 @@ public class GnssSbasService implements AwarenessFeed {
             this.liveStatusSourceLabel = result.statusSourceLabel();
         }
 
-        boolean hasLiveNoticesUpdate = !result.notices().isEmpty()
-                || (result.statusSourceLabel() != null && result.statusSourceLabel().toLowerCase(Locale.US).contains("notice"));
-        if (hasLiveNoticesUpdate || noticesWarnedCache) {
+        if (result.noticesUpdated() || noticesWarnedCache) {
             this.liveNotices = result.notices();
             this.noticesFromCache = noticesWarnedCache;
         }
@@ -2229,7 +2275,6 @@ public class GnssSbasService implements AwarenessFeed {
                             SbasDataClient.parseSbasTles(tleEntry.get().data(), "Cached SBAS TLEs");
                     if (!parsed.isEmpty()) {
                         this.cachedTles = parsed;
-                        this.tlesFromCache = true;
                     }
                 } catch (IOException | RuntimeException ignored) {
                 }

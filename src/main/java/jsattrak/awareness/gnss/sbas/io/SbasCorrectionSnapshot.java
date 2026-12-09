@@ -31,10 +31,11 @@ public record SbasCorrectionSnapshot(
     }
 
     /**
-     * Returns {@code true} when this GEO is not in {@code MT 0} Test / Do Not Use mode.
+     * Returns {@code true} when this GEO has at least one CRC-valid decoded frame and is not in
+     * {@code MT 0} Test / Do Not Use mode.
      */
     public boolean isOperational() {
-        return !mt0TestMode;
+        return !mt0TestMode && crcValidFrames > 0;
     }
 
     /**
@@ -42,7 +43,7 @@ public record SbasCorrectionSnapshot(
      * correction with {@code 0 <= udrei <= 13}.
      */
     public boolean isPrnEligible(String prnId) {
-        if (mt0TestMode || prnId == null || prnId.isBlank()) {
+        if (mt0TestMode || crcValidFrames <= 0 || prnId == null || prnId.isBlank()) {
             return false;
         }
         SbasFastCorrection fc = fastCorrections.get(prnId);

@@ -83,4 +83,26 @@ class NmeaReceiverIntegrityParserTest {
                 NmeaReceiverIntegrityParser.parse(
                         "$GNGGA,bad*FF\n".getBytes(StandardCharsets.UTF_8), "all_bad.nmea"));
     }
+
+    @Test
+    void clearsGbsFailedPrnOnSubsequentBlankSentenceAndRestrictsSystem5OffsetTo33To64() throws Exception {
+        String nmea = String.join("\n",
+                NmeaReceiverIntegrityParser.appendChecksum(
+                        "GNGGA,150000.00,4025.2000,N,00342.0000,W,2,10,0.9,650.0,M,51.2,M,2.0,0123"),
+                NmeaReceiverIntegrityParser.appendChecksum(
+                        "GPGBS,150000.00,0.85,0.95,1.60,14,0.001,2.4,0.3"),
+                NmeaReceiverIntegrityParser.appendChecksum(
+                        "GPGBS,150005.00,0.40,0.50,0.90,,0.000,0.0,0.0"),
+                NmeaReceiverIntegrityParser.appendChecksum(
+                        "GNGSA,A,3,36,121,10,,,,,,,,,,1.5,0.8,1.2,5"))
+                + "\n";
+
+        NmeaIntegrityLog log = NmeaReceiverIntegrityParser.parse(
+                nmea.getBytes(StandardCharsets.UTF_8), "gbs_clear_and_sys5.nmea");
+
+        assertEquals("", log.gbsFailedPrn(), "Subsequent GBS with blank field 5 must clear gbsFailedPrn");
+        assertTrue(log.usedPrns().contains("S123"), "NMEA SBAS slot 36 under systemId=5 must map to S123");
+        assertTrue(log.usedPrns().contains("S121"), "Direct PRN 121 under systemId=5 must stay S121");
+        assertTrue(log.usedPrns().contains("S10"), "Slot 10 (<33) under systemId=5 must not receive +87 offset");
+    }
 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
@@ -27,6 +28,7 @@ import jsattrak.awareness.gnss.sbas.io.SbasCorrectionSnapshot;
 import jsattrak.awareness.gnss.sbas.io.SbasFastCorrection;
 import jsattrak.awareness.gnss.sbas.io.SbasIgpPoint;
 import jsattrak.awareness.gnss.sbas.io.SbasTrainingScenarios;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class SbasProtectionLevelCalculatorTest {
@@ -533,6 +535,66 @@ class SbasProtectionLevelCalculatorTest {
         assertTrue(solWithNullPrn.available());
         assertEquals(8, solWithNullPrn.validSvCount());
         assertEquals(9, solWithNullPrn.totalSvCount());
+    }
+
+    @Test
+    void nominalSddGatesOnUsableNonMt0GeosAndRejectsNonFiniteObserverAndIgpDelay() {
+        SbasCatalogSeed seed = SbasCatalogSeed.loadDefault();
+        List<SatelliteSkyPoint> sky = symmetricEightGpsSky();
+
+        // 1. Seeded SDCM has 3/3 MT 0 GEOs -> NOMINAL_SDD must be unavailable at Moscow
+        GnssObserverPosition moscow = new GnssObserverPosition("Moscow", 55.92, 37.82, 150.0);
+        SbasProtectionLevelSolution sdcmSol = SbasProtectionLevelCalculator.computePointSolution(
+                EPOCH_MILLIS, moscow, SbasSystem.SDCM, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, sky, seed, DisturbanceLevel.QUIET, 5.0, false);
+        assertFalse(sdcmSol.available());
+        assertTrue(sdcmSol.unavailableReason().contains("No operational non-MT0 GEO for SDCM"),
+                "Unexpected SDCM reason: " + sdcmSol.unavailableReason());
+
+        // 2. Explicit empty usable set (e.g. live EGNOS all-GEO outage) gates point, timeline, and grid
+        SbasProtectionLevelSolution egnosOutageSol = SbasProtectionLevelCalculator.computePointSolution(
+                EPOCH_MILLIS, MADRID, SbasSystem.EGNOS, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, sky, seed, DisturbanceLevel.QUIET, 5.0, false, Set.of());
+        assertFalse(egnosOutageSol.available());
+        assertEquals("No operational non-MT0 GEO for EGNOS", egnosOutageSol.unavailableReason());
+
+        List<SbasTimelineSample> outageTimeline = SbasProtectionLevelCalculator.compute24hTimeline(
+                EPOCH_MILLIS, MADRID, SbasSystem.EGNOS, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, epoch -> sky, seed, DisturbanceLevel.QUIET, 5.0, false, Set.of());
+        assertEquals(SbasProtectionLevelCalculator.SERIES_SAMPLE_COUNT, outageTimeline.size());
+        assertTrue(outageTimeline.stream().noneMatch(SbasTimelineSample::available));
+
+        SbasAvailabilityGrid egnosOutageGrid = SbasProtectionLevelCalculator.computeAvailabilityGrid(
+                EPOCH_MILLIS, SbasSystem.EGNOS, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, List.of(), seed, DisturbanceLevel.QUIET, 5.0, true, Set.of());
+        assertFalse(egnosOutageGrid.isAvailableAt(MADRID.latDeg(), MADRID.lonDeg()));
+        BufferedImage outageImg = egnosOutageGrid.renderRgbaImage(SbasAlertLimitProfile.LPV_200, 0.5);
+        int madridRow = (int) Math.floor((90.0 - MADRID.latDeg()) / 5.0);
+        int madridCol = (int) Math.floor((MADRID.lonDeg() + 180.0) / 5.0);
+        assertEquals(0, (outageImg.getRGB(madridCol, madridRow) >>> 24) & 0xFF,
+                "All-GEO outage grid must be transparent at Madrid");
+
+        // 3. All-systems (system == null) grid uses operational systems (Madrid OK) and omits SDCM MT0 (Novosibirsk)
+        SbasAvailabilityGrid allSystemsGrid = SbasProtectionLevelCalculator.computeAvailabilityGrid(
+                EPOCH_MILLIS, null, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, seed, DisturbanceLevel.QUIET, 5.0, true);
+        assertTrue(allSystemsGrid.isAvailableAt(MADRID.latDeg(), MADRID.lonDeg()));
+        assertFalse(allSystemsGrid.isAvailableAt(55.03, 82.92),
+                "SDCM-only Siberia cell must remain unavailable while SDCM GEOs are MT 0");
+
+        // 4. Null observer returns unavailable cleanly, GnssObserverPosition rejects non-finite coordinates,
+        //    and NaN/Infinite IGP delay is not monitored
+        SbasProtectionLevelSolution nullObsSol = SbasProtectionLevelCalculator.computePointSolution(
+                EPOCH_MILLIS, null, SbasSystem.EGNOS, SbasAlertLimitProfile.LPV_200,
+                SbasIntegrityMode.NOMINAL_SDD, null, sky, seed, DisturbanceLevel.QUIET, 5.0, false);
+        assertFalse(nullObsSol.available());
+        assertEquals("Observer position unavailable", nullObsSol.unavailableReason());
+        assertThrows(IllegalArgumentException.class,
+                () -> new GnssObserverPosition("NaN", Double.NaN, -3.70, 0.0));
+
+        assertFalse(new SbasIgpPoint(4, 1, 40.0, -5.0, Double.NaN, 5, EPOCH_MILLIS).isMonitored());
+        assertFalse(new SbasIgpPoint(4, 1, 40.0, -5.0, Double.POSITIVE_INFINITY, 5, EPOCH_MILLIS).isMonitored());
+        assertTrue(new SbasIgpPoint(4, 1, 40.0, -5.0, 2.0, 5, EPOCH_MILLIS).isMonitored());
     }
 
     private static List<SatelliteSkyPoint> symmetricEightGpsSky() {

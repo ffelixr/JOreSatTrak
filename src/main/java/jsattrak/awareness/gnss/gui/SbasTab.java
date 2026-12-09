@@ -8,13 +8,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -73,6 +72,8 @@ public class SbasTab extends JPanel {
 
     private static final DateTimeFormatter UTC_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter NOTICE_DETAIL_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US);
     private static final String ALL_SYSTEMS_LABEL = "All Systems";
     private static final String NO_TRAINING_LABEL = "None (Live / Local)";
 
@@ -1071,12 +1072,15 @@ public class SbasTab extends JPanel {
             noticeDetailArea.setText("");
             return;
         }
-        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
-        fmt.setTimeZone(displayTz);
+        ZoneId zone = displayTz != null ? displayTz.toZoneId() : ZoneOffset.UTC;
+        DateTimeFormatter fmt = NOTICE_DETAIL_FMT.withZone(zone);
         String tzId = "UTC".equalsIgnoreCase(displayTz.getID()) ? "UTC" : displayTz.getID();
-        String pub = n.publishedEpochMillis() > 0L ? fmt.format(new Date(n.publishedEpochMillis())) + " " + tzId : "--";
-        String start = n.effectiveStartMillis() > 0L ? fmt.format(new Date(n.effectiveStartMillis())) + " " + tzId : "--";
-        String end = n.effectiveEndMillis() > 0L ? fmt.format(new Date(n.effectiveEndMillis())) + " " + tzId : "Open";
+        String pub = n.publishedEpochMillis() > 0L
+                ? fmt.format(Instant.ofEpochMilli(n.publishedEpochMillis())) + " " + tzId : "--";
+        String start = n.effectiveStartMillis() > 0L
+                ? fmt.format(Instant.ofEpochMilli(n.effectiveStartMillis())) + " " + tzId : "--";
+        String end = n.effectiveEndMillis() > 0L
+                ? fmt.format(Instant.ofEpochMilli(n.effectiveEndMillis())) + " " + tzId : "Open";
 
         StringBuilder sb = new StringBuilder();
         sb.append(n.title()).append('\n');
@@ -1384,12 +1388,15 @@ public class SbasTab extends JPanel {
 
     private static final class NoticesTableModel extends AbstractTableModel {
         private static final String[] COLS = {"ID", "System", "Severity", "Published", "Window", "Title"};
+        private static final DateTimeFormatter NOTICE_TABLE_FMT =
+                DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.US);
         private List<SbasServiceNotice> rows = List.of();
-        private TimeZone tz = TimeZone.getTimeZone("UTC");
+        private DateTimeFormatter formatter = NOTICE_TABLE_FMT.withZone(ZoneOffset.UTC);
 
         void setRows(List<SbasServiceNotice> next, TimeZone tz) {
             this.rows = next != null ? List.copyOf(next) : List.of();
-            this.tz = tz != null ? tz : TimeZone.getTimeZone("UTC");
+            ZoneId zone = tz != null ? tz.toZoneId() : ZoneOffset.UTC;
+            this.formatter = NOTICE_TABLE_FMT.withZone(zone);
             fireTableDataChanged();
         }
 
@@ -1415,25 +1422,26 @@ public class SbasTab extends JPanel {
         @Override
         public Object getValueAt(int row, int col) {
             SbasServiceNotice n = rows.get(row);
-            SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm", Locale.US);
-            fmt.setTimeZone(tz);
+            DateTimeFormatter fmt = this.formatter;
             return switch (col) {
                 case 0 -> n.noticeId();
                 case 1 -> n.system() != null ? n.system().displayName() : "\u2014";
                 case 2 -> n.severity();
-                case 3 -> n.publishedEpochMillis() > 0L ? fmt.format(new Date(n.publishedEpochMillis())) : "\u2014";
+                case 3 -> n.publishedEpochMillis() > 0L
+                        ? fmt.format(Instant.ofEpochMilli(n.publishedEpochMillis())) : "\u2014";
                 case 4 -> formatWindow(n, fmt);
                 case 5 -> n.title();
                 default -> "";
             };
         }
 
-        private static String formatWindow(SbasServiceNotice n, SimpleDateFormat fmt) {
+        private static String formatWindow(SbasServiceNotice n, DateTimeFormatter fmt) {
             if (n.effectiveStartMillis() <= 0L) {
                 return "Ongoing";
             }
-            String s = fmt.format(new Date(n.effectiveStartMillis()));
-            String e = n.effectiveEndMillis() > 0L ? fmt.format(new Date(n.effectiveEndMillis())) : "Open";
+            String s = fmt.format(Instant.ofEpochMilli(n.effectiveStartMillis()));
+            String e = n.effectiveEndMillis() > 0L
+                    ? fmt.format(Instant.ofEpochMilli(n.effectiveEndMillis())) : "Open";
             return s + " - " + e;
         }
     }

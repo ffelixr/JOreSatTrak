@@ -132,6 +132,7 @@ class SbasDataClientTest {
             assertEquals(SbasGeoStatus.OPERATIONAL, result.operatorUpdates().get(135).status());
 
             assertEquals(1, result.notices().size());
+            assertTrue(result.noticesUpdated(), "noticesUpdated must be true when notices feed succeeded");
             assertEquals("SN-2026-101", result.notices().get(0).noticeId());
             assertEquals("WARNING", result.notices().get(0).severity());
 
@@ -195,6 +196,7 @@ class SbasDataClientTest {
 
             // Step 1: Populate cache with valid notices
             SbasDataClient.SbasSyncResult initial = client.fetchAllEnabled(sources, FIXED_NOW);
+            assertTrue(initial.noticesUpdated());
             assertEquals(1, initial.notices().size());
             String cachedBefore = cache.getString(SbasDiskCache.KEY_EGNOS_NOTICES).orElseThrow().data();
 
@@ -202,6 +204,7 @@ class SbasDataClientTest {
             noticesMode.set(1);
             SbasDataClient.SbasSyncResult on503 = client.fetchAllEnabled(sources, FIXED_NOW + 60_000L);
             assertTrue(on503.anySucceeded());
+            assertFalse(on503.noticesUpdated(), "Cached notice preservation must not claim live noticesUpdated");
             assertEquals(1, on503.notices().size(), "Cached notices must remain available on HTTP 503");
             assertEquals("SN-2026-101", on503.notices().get(0).noticeId());
             assertFalse(on503.warnings().isEmpty(), "Warning expected on HTTP 503");

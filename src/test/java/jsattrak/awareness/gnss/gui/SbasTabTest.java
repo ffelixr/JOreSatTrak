@@ -179,11 +179,17 @@ class SbasTabTest {
                 assertTrue(rowText.toString().contains("MT 0"),
                         "Expected MT 0 warning on PRN 121 row, got: " + rowText);
 
-                // Verify notice populated
+                // Verify notice populated and timestamps format cleanly via DateTimeFormatter
                 assertTrue(tab.getNoticesTable().getRowCount() > 0, "Expected storm notice in notices table");
+                String utcPub = String.valueOf(tab.getNoticesTable().getValueAt(0, 3));
+                String utcWin = String.valueOf(tab.getNoticesTable().getValueAt(0, 4));
+                assertEquals("12-07 00:00", utcPub);
+                assertTrue(utcWin.contains("12-07 00:00 - "), utcWin);
                 assertTrue(tab.getNoticeDetailArea().getText().contains("MT 0"));
 
-                // Verify VPL / LPV-200 status badge updates to UNAVAILABLE
+                // Verify storm solution is available (with VPL > 35 m) and LPV-200 status badge is UNAVAILABLE
+                assertTrue(sbasSvc.getCurrentProtectionSolution().available(),
+                        "EGNOS_STORM_DEGRADED must remain available with gps-ops.txt");
                 String statusBadge = tab.getProfileStatusKpiLabel().getText();
                 assertTrue(statusBadge.contains("LPV-200") && statusBadge.contains("UNAVAILABLE"),
                         "Expected LPV-200 UNAVAILABLE badge, got: " + statusBadge);
@@ -208,6 +214,8 @@ class SbasTabTest {
                 }
                 assertTrue(String.valueOf(prnCombo.getSelectedItem()).contains("PRN 121"));
                 tab.updateSimulationClock(T0.toEpochMilli() + 5_000L, false, TimeZone.getTimeZone("America/New_York"));
+                assertEquals("12-06 19:00", String.valueOf(tab.getNoticesTable().getValueAt(0, 3)));
+                assertTrue(tab.getNoticeDetailArea().getText().contains("America/New_York"));
                 assertTrue(String.valueOf(prnCombo.getSelectedItem()).contains("PRN 121"),
                         "Selected PRN stream should remain selected across sim-clock ticks");
 

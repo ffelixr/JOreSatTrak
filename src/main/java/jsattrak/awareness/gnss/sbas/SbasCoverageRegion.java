@@ -20,7 +20,8 @@ public record SbasCoverageRegion(
         } else {
             List<double[]> copy = new ArrayList<>(polygonLatLonDeg.size());
             for (double[] pt : polygonLatLonDeg) {
-                if (pt != null && pt.length >= 2) {
+                if (pt != null && pt.length >= 2
+                        && Double.isFinite(pt[0]) && Double.isFinite(pt[1])) {
                     copy.add(new double[] {pt[0], pt[1]});
                 }
             }

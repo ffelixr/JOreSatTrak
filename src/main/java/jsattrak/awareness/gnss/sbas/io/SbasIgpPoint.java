@@ -13,10 +13,10 @@ public record SbasIgpPoint(
         long epochMillis) {
 
     /**
-     * Returns {@code true} when this IGP is monitored ({@code 0 <= givei <= 14}); {@code 15} means
-     * Not Monitored per RTCA DO-229 Table A-29.
+     * Returns {@code true} when this IGP is monitored ({@code 0 <= givei <= 14}) with a finite
+     * vertical delay; {@code 15} or non-finite delay means Not Monitored per RTCA DO-229 Table A-29.
      */
     public boolean isMonitored() {
-        return givei >= 0 && givei <= 14;
+        return givei >= 0 && givei <= 14 && Double.isFinite(verticalDelayMeters);
     }
 }

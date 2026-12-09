@@ -146,6 +146,27 @@ class SbasEmsParserTest {
     }
 
     @Test
+    void doesNotMarkZeroValidFramePrnAsOperationalAndPreservesRejectedCount() throws Exception {
+        String valid123 = emsLine(123, "28 05 10 15 00 00", 1, buildMt1Payload(1, 1, 12));
+        String valid121Hex = SbasCrc24q.encodeFrameHex64(0x53, 1, buildMt1Payload(1, 1, 12));
+        char flipped = valid121Hex.charAt(12) == '0' ? '1' : '0';
+        String bad121 = String.format(Locale.US, "%3d 28 05 10 15 00 00 %2d %s%n",
+                121, 1, valid121Hex.substring(0, 12) + flipped + valid121Hex.substring(13));
+
+        List<SbasCorrectionSnapshot> snapshots = SbasEmsParser.parse(
+                (bad121 + valid123).getBytes(StandardCharsets.UTF_8), "zero_valid_prn.ems", "Zero Valid PRN Test");
+        SbasCorrectionSnapshot prn121 = SbasEmsParser.latestSnapshotForPrn(snapshots, 121).orElseThrow();
+        assertEquals(0, prn121.crcValidFrames());
+        assertEquals(1, prn121.crcRejectedFrames());
+        assertFalse(prn121.isOperational(), "0-valid-frame snapshot must not report isOperational()");
+        assertFalse(prn121.isPrnEligible("G01"));
+
+        SbasCorrectionSnapshot prn123 = SbasEmsParser.latestSnapshotForPrn(snapshots, 123).orElseThrow();
+        assertEquals(1, prn123.crcValidFrames());
+        assertTrue(prn123.isOperational());
+    }
+
+    @Test
     void decodesAdditionalMessageTypesAndBandGridBoundaries() throws Exception {
         // Verify Band 0..10 coordinate table totals (2192 total DO-229 IGPs)
         assertTrue(SbasEmsParser.igpCoordinates(0, 1).isPresent());

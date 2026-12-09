@@ -179,6 +179,8 @@ public final class NmeaReceiverIntegrityParser {
                         }
                         if (fields.length > 5 && !fields[5].isBlank()) {
                             gbsFailedPrn = fields[5].trim();
+                        } else {
+                            gbsFailedPrn = "";
                         }
                     }
                     case "GST" -> {
@@ -352,7 +354,7 @@ public final class NmeaReceiverIntegrityParser {
             prefix = 'C';
         } else if ("5".equals(systemId)) {
             prefix = 'S';
-            if (num < 100) {
+            if (num >= 33 && num <= 64) {
                 num += 87;
             }
         } else if ("GA".equals(talker)) {

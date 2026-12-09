@@ -362,13 +362,42 @@ class GnssSbasEndToEndTest {
                 assertTrue(excludedEntry.exclusionReason().contains("UDREI >= 14"),
                         excludedEntry.exclusionReason());
 
-                // 4. Activate EGNOS_STORM_DEGRADED -> TRAINING SCENARIO provenance & 2D / 2D Polar / 3D renderables
+                // 4a. Activate EGNOS_NOMINAL_EUROPE under real gps-ops.txt orbits -> LPV-200 AVAILABLE
+                sbasService.activateTrainingScenario(SbasTrainingScenarios.ScenarioId.EGNOS_NOMINAL_EUROPE);
+                sbasService.computeTimelineAndGridBlockingForTest();
+                assertEquals(SbasIntegrityMode.TRAINING_SCENARIO, sbasService.getIntegrityMode());
+                SbasProtectionLevelSolution trainNomSol = sbasService.getCurrentProtectionSolution();
+                assertNotNull(trainNomSol);
+                assertTrue(trainNomSol.available(),
+                        "EGNOS_NOMINAL_EUROPE must be available with gps-ops.txt: " + trainNomSol.unavailableReason());
+                assertTrue(trainNomSol.validSvCount() >= 4, "validSvCount=" + trainNomSol.validSvCount());
+                assertTrue(trainNomSol.isProfileSatisfied(SbasAlertLimitProfile.LPV_200),
+                        "EGNOS_NOMINAL_EUROPE must satisfy LPV-200 with gps-ops.txt");
+                assertEquals(145, sbasService.get24hTimeline().size());
+                assertTrue(sbasService.get24hTimeline().stream().allMatch(s ->
+                        s.available() && s.validSvCount() >= 4 && s.lpv200Available()),
+                        "EGNOS_NOMINAL_EUROPE 24h timeline must remain LPV-200 available with >= 4 SVs");
+
+                // 4b. Activate EGNOS_STORM_DEGRADED -> available with VPL > 35m (LPV-200 UNAVAILABLE), TRAINING provenance & 2D / 2D Polar / 3D renderables
                 sbasService.activateTrainingScenario(SbasTrainingScenarios.ScenarioId.EGNOS_STORM_DEGRADED);
                 sbasService.setMapOverlayEnabled(true);
                 sbasService.setShowIgpGrid(true);
                 sbasService.computeTimelineAndGridBlockingForTest();
 
                 assertEquals(SbasIntegrityMode.TRAINING_SCENARIO, sbasService.getIntegrityMode());
+                SbasProtectionLevelSolution trainStormSol = sbasService.getCurrentProtectionSolution();
+                assertNotNull(trainStormSol);
+                assertTrue(trainStormSol.available(),
+                        "EGNOS_STORM_DEGRADED must stay available with gps-ops.txt: " + trainStormSol.unavailableReason());
+                assertTrue(trainStormSol.validSvCount() >= 4, "validSvCount=" + trainStormSol.validSvCount());
+                assertTrue(trainStormSol.vplMeters() > 35.0,
+                        "EGNOS_STORM_DEGRADED must have VPL > 35 m at Madrid, got " + trainStormSol.vplMeters());
+                assertFalse(trainStormSol.isProfileSatisfied(SbasAlertLimitProfile.LPV_200),
+                        "EGNOS_STORM_DEGRADED must report LPV-200 UNAVAILABLE");
+                assertEquals(145, sbasService.get24hTimeline().size());
+                assertTrue(sbasService.get24hTimeline().stream().allMatch(s ->
+                        s.available() && s.validSvCount() >= 4 && !s.lpv200Available()),
+                        "EGNOS_STORM_DEGRADED 24h timeline must stay available with >= 4 SVs and LPV-200 unavailable");
                 SbasProvenance trainProv = sbasService.getCurrentProvenance();
                 assertTrue(trainProv.trainingScenario());
                 assertFalse(trainProv.cached());

@@ -90,6 +90,35 @@ public class SbasSystemAndCoverageTest {
         assertTrue(seed.isCovered(SbasSystem.WAAS, 39.10, -94.58));
         assertEquals(Optional.of("LPV-200"), seed.highestTierAt(SbasSystem.WAAS, 39.10, -94.58));
         assertFalse(seed.isCovered(SbasSystem.EGNOS, 39.10, -94.58));
+
+        // Actual sbas-catalog-seed.json SDCM OS antimeridian polygon contains both sides of +/-180
+        SbasCoverageRegion sdcmOs = seed.getCoverageRegions(SbasSystem.SDCM).stream()
+                .filter(r -> "OS".equals(r.serviceTier()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(sdcmOs.antimeridianCrossing());
+        assertTrue(sdcmOs.containsPoint(60.0, 165.0), "SDCM OS must contain (60.0, 165.0)");
+        assertTrue(sdcmOs.containsPoint(60.0, -175.0), "SDCM OS must wrap across +/-180 to contain (60.0, -175.0)");
+        assertFalse(sdcmOs.containsPoint(60.0, -165.0), "SDCM OS must exclude (60.0, -165.0) east of boundary");
+        assertFalse(sdcmOs.containsPoint(40.0, 165.0), "SDCM OS must exclude (40.0, 165.0) south of boundary");
+    }
+
+    @Test
+    void filtersNonFiniteVerticesInCoverageRegion() {
+        SbasCoverageRegion filtered = new SbasCoverageRegion(
+                SbasSystem.EGNOS,
+                "OS",
+                List.of(
+                        new double[] {Double.NaN, 0.0},
+                        new double[] {35.0, -10.0},
+                        new double[] {35.0, 10.0},
+                        new double[] {50.0, Double.POSITIVE_INFINITY},
+                        new double[] {50.0, 10.0},
+                        new double[] {50.0, -10.0}),
+                false);
+        assertEquals(4, filtered.polygonLatLonDeg().size());
+        assertTrue(filtered.containsPoint(42.0, 0.0));
+        assertFalse(filtered.containsPoint(60.0, 0.0));
     }
 
     @Test

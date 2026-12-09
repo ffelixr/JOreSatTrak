@@ -27,6 +27,7 @@ public class SbasDiskCache {
     public static final String KEY_EGNOS_STATUS = "egnos-gsc-status.json";
     public static final String KEY_EGNOS_NOTICES = "egnos-gsc-notices.json";
     public static final String KEY_WAAS_STATUS = "faa-waas-status.json";
+    /** Reserved cache key for optional binary EMS archive payloads cached via {@link #putBytes}/{@link #getBytes}. */
     public static final String KEY_EMS_ARCHIVE = "sbas-ems-archive.ems";
 
     /**

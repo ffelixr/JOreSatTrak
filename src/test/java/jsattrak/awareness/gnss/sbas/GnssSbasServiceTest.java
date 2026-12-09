@@ -771,6 +771,163 @@ class GnssSbasServiceTest {
         }
     }
 
+    @Test
+    void enforcesNominalGeoStatusNmeaFixQualityZeroValidEmsGuardAndExplicitNoticesFlag(@TempDir Path tmpDir)
+            throws Exception {
+        JSatTrak.initOrekitData();
+
+        AwarenessSettingsStore store = new AwarenessSettingsStore(tmpDir.resolve("awareness-settings.json"));
+        AwarenessSettings settings = AwarenessSettings.createDefaults();
+        settings.setAutoFetchOnStartup(false);
+        settings.setGnssFeedEnabled(true);
+        settings.setGnssObserverLatDeg(40.4168);
+        settings.setGnssObserverLonDeg(-3.7038);
+        settings.setGnssObserverAltMeters(650.0);
+        store.save(settings);
+
+        GnssAwarenessService awareness = createAwarenessWithBundledGps(tmpDir, settings);
+        GnssGeometryService geometry = new GnssGeometryService(awareness, store);
+        SbasDiskCache diskCache = new SbasDiskCache(tmpDir.resolve("sbas-cache"));
+
+        AtomicReference<SbasDataClient.SbasSyncResult> nextSyncResult = new AtomicReference<>(
+                new SbasDataClient.SbasSyncResult(
+                        Map.of(), Map.of(), List.of(), List.of(), "", "", List.of(), false, false));
+        SbasDataClient controlledClient = new SbasDataClient(
+                java.net.http.HttpClient.newHttpClient(),
+                java.time.Duration.ofSeconds(2),
+                diskCache) {
+            @Override
+            public SbasSyncResult fetchAllEnabled(List<DataSourceConfig> sources, long nowMillis) {
+                return nextSyncResult.get();
+            }
+        };
+
+        GnssSbasService service = new GnssSbasService(
+                awareness,
+                geometry,
+                null,
+                store,
+                controlledClient,
+                diskCache,
+                Clock.fixed(Instant.ofEpochMilli(FIXED_NOW), ZoneOffset.UTC),
+                BUNDLED_SBAS_TLES);
+
+        try {
+            // 1. Important #1: SDCM has 3/3 MT 0 seed GEOs -> NOMINAL_SDD unavailable at Moscow
+            geometry.setObserver(new GnssObserverPosition("Moscow", 55.92, 37.82, 150.0));
+            service.setSelectedSystem(SbasSystem.SDCM);
+            service.computeTimelineAndGridBlockingForTest();
+            SbasProtectionLevelSolution sdcmSol = service.getCurrentProtectionSolution();
+            assertFalse(sdcmSol.available());
+            assertTrue(sdcmSol.unavailableReason().contains("No operational non-MT0 GEO for SDCM"),
+                    sdcmSol.unavailableReason());
+            assertTrue(service.get24hTimeline().stream().noneMatch(SbasTimelineSample::available));
+            assertFalse(service.getAvailabilityGrid().isAvailableAt(55.92, 37.82));
+
+            // 2. Important #1 + Minor #5: Live operator outage (all EGNOS GEOs TEST_DO_NOT_USE / UNHEALTHY)
+            //    and explicit noticesUpdated=true clearing notices without requiring "notice" in statusSourceLabel
+            geometry.setObserver(new GnssObserverPosition("Madrid", 40.4168, -3.7038, 650.0));
+            service.setSelectedSystem(SbasSystem.EGNOS);
+            service.computeTimelineAndGridBlockingForTest();
+            assertTrue(service.getCurrentProtectionSolution().available());
+            assertTrue(service.getAvailabilityGrid().isAvailableAt(40.42, -3.70));
+            assertFalse(service.getActiveNotices().isEmpty(), "Seed notice should be active before sync");
+
+            Map<Integer, GeoOperatorUpdate> egnosOutage = Map.of(
+                    121, new GeoOperatorUpdate(121, SbasSystem.EGNOS, SbasGeoStatus.TEST_DO_NOT_USE, "MT0", "GSC", FIXED_NOW),
+                    123, new GeoOperatorUpdate(123, SbasSystem.EGNOS, SbasGeoStatus.UNHEALTHY, "Outage", "GSC", FIXED_NOW),
+                    136, new GeoOperatorUpdate(136, SbasSystem.EGNOS, SbasGeoStatus.TEST_DO_NOT_USE, "MT0", "GSC", FIXED_NOW));
+            nextSyncResult.set(new SbasDataClient.SbasSyncResult(
+                    Map.of(), egnosOutage, List.of(), List.of(), "", "GSC Advisory Feed", List.of(), true, true));
+
+            CountDownLatch syncLatch = new CountDownLatch(1);
+            service.addListener(new SbasListener() {
+                @Override
+                public void onSbasDataChanged() {
+                    if (service.getLastSuccessfulSyncMillis() > 0L) {
+                        syncLatch.countDown();
+                    }
+                }
+            });
+            service.refreshNowAsync();
+            assertTrue(syncLatch.await(5, TimeUnit.SECONDS), "Controlled sync should complete");
+
+            assertTrue(service.getActiveNotices().isEmpty(),
+                    "Explicit noticesUpdated=true must clear prior notices even when label omits 'notice'");
+            SbasProtectionLevelSolution outageSol = service.getCurrentProtectionSolution();
+            assertFalse(outageSol.available());
+            assertEquals("No operational non-MT0 GEO for EGNOS", outageSol.unavailableReason());
+            service.computeTimelineAndGridBlockingForTest();
+            assertTrue(service.get24hTimeline().stream().noneMatch(SbasTimelineSample::available));
+            assertFalse(service.getAvailabilityGrid().isAvailableAt(40.42, -3.70));
+
+            // 3. Important #2: NMEA_RECEIVER fix quality gating (Q=0 invalid, missing GGA Q=-1, Q=1 autonomous)
+            String q0Nmea = String.join("\n",
+                    NmeaReceiverIntegrityParser.appendChecksum(
+                            "GNGGA,120000.00,4025.0080,N,00342.2280,W,0,0,9.9,650.0,M,51.2,M,,"),
+                    NmeaReceiverIntegrityParser.appendChecksum(
+                            "GPGST,120000.00,1.2,1.1,0.7,15.0,0.8,0.9,1.5")) + "\n";
+            service.loadNmeaBytes(q0Nmea.getBytes(StandardCharsets.UTF_8), "q0.nmea", "Local NMEA: q0.nmea");
+            SbasProtectionLevelSolution q0Sol = service.getCurrentProtectionSolution();
+            assertFalse(q0Sol.available());
+            assertFalse(q0Sol.isProfileSatisfied(SbasAlertLimitProfile.LPV_200));
+            assertEquals("NMEA fix invalid (Q=0)", q0Sol.unavailableReason());
+
+            String noGgaNmea = NmeaReceiverIntegrityParser.appendChecksum(
+                    "GPGST,120000.00,1.2,1.1,0.7,15.0,0.8,0.9,1.5") + "\n";
+            service.loadNmeaBytes(noGgaNmea.getBytes(StandardCharsets.UTF_8), "no-gga.nmea", "Local NMEA: no-gga.nmea");
+            SbasProtectionLevelSolution noGgaSol = service.getCurrentProtectionSolution();
+            assertFalse(noGgaSol.available());
+            assertEquals("NMEA fix invalid (Q=-1)", noGgaSol.unavailableReason());
+
+            String q1Nmea = String.join("\n",
+                    NmeaReceiverIntegrityParser.appendChecksum(
+                            "GNGGA,120000.00,4025.0080,N,00342.2280,W,1,9,0.9,650.0,M,51.2,M,,"),
+                    NmeaReceiverIntegrityParser.appendChecksum(
+                            "GPGST,120000.00,1.2,1.1,0.7,15.0,0.8,0.9,1.5")) + "\n";
+            service.loadNmeaBytes(q1Nmea.getBytes(StandardCharsets.UTF_8), "q1.nmea", "Local NMEA: q1.nmea");
+            SbasProtectionLevelSolution q1Sol = service.getCurrentProtectionSolution();
+            assertFalse(q1Sol.available(), "Autonomous GPS (Q=1) must not report SBAS integrity available");
+            assertFalse(q1Sol.isProfileSatisfied(SbasAlertLimitProfile.LPV_200));
+            assertEquals("NMEA fix not SBAS-augmented (Q=1)", q1Sol.unavailableReason());
+
+            // 4. Important #3: 0-valid-frame EMS PRN must NOT become OPERATIONAL or be picked by selectActiveSnapshot
+            String valid123Mt0 = emsLine(123, "26 12 07 12 00 00", 0, new byte[27]);
+            String valid121Hex = SbasCrc24q.encodeFrameHex64(0x53, 1, new byte[27]);
+            char flipped121 = valid121Hex.charAt(12) == '0' ? '1' : '0';
+            String corrupt121 = String.format(Locale.US, "%3d 26 12 07 12 00 00 %2d %s%n",
+                    121, 1, valid121Hex.substring(0, 12) + flipped121 + valid121Hex.substring(13));
+            String valid125Hex = SbasCrc24q.encodeFrameHex64(0x53, 1, new byte[27]);
+            char flipped125 = valid125Hex.charAt(14) == '0' ? '1' : '0';
+            String corrupt125 = String.format(Locale.US, "%3d 26 12 07 12 00 00 %2d %s%n",
+                    125, 1, valid125Hex.substring(0, 14) + flipped125 + valid125Hex.substring(15));
+
+            service.loadEmsBytes(
+                    (corrupt121 + corrupt125 + valid123Mt0).getBytes(StandardCharsets.UTF_8),
+                    "corrupt-121-125-mt0-123.ems",
+                    "Local EMS: corrupt-121-125-mt0-123.ems");
+
+            SbasGeoSatellite geo121 = service.getGeoSatellites().stream()
+                    .filter(g -> g.prn() == 121).findFirst().orElseThrow();
+            SbasGeoSatellite geo125 = service.getGeoSatellites().stream()
+                    .filter(g -> g.prn() == 125).findFirst().orElseThrow();
+            assertFalse(geo121.status().isUsable(),
+                    "0-valid-frame PRN 121 must not be marked OPERATIONAL, was " + geo121.status());
+            assertEquals(SbasGeoStatus.TEST_DO_NOT_USE, geo125.status(),
+                    "0-valid-frame PRN 125 must remain TEST_DO_NOT_USE");
+            assertEquals(123, service.getActiveCorrections().sbasPrn(),
+                    "selectActiveSnapshot must skip 0-valid-frame PRN 121 and select valid PRN 123");
+            assertFalse(service.getCurrentProtectionSolution().available());
+            assertTrue(service.getCurrentProtectionSolution().unavailableReason().contains("MT 0"));
+            assertEquals(1, service.getCurrentProvenance().crcValidFrames());
+            assertEquals(2, service.getCurrentProvenance().crcRejectedFrames());
+        } finally {
+            service.shutdown();
+            geometry.shutdown();
+            awareness.shutdown();
+        }
+    }
+
     private static GnssAwarenessService createAwarenessWithBundledGps(Path tmpDir, AwarenessSettings settings)
             throws Exception {
         List<TLE> gpsTles = PayloadTleMatcher.parseThreeLineTles(

@@ -86,7 +86,8 @@ public class SbasDataClient {
             String tleSourceLabel,
             String statusSourceLabel,
             List<String> warnings,
-            boolean anySucceeded) {
+            boolean anySucceeded,
+            boolean noticesUpdated) {
 
         public SbasSyncResult {
             sbasTles = sbasTles != null ? Map.copyOf(sbasTles) : Map.of();
@@ -96,6 +97,27 @@ public class SbasDataClient {
             tleSourceLabel = tleSourceLabel != null ? tleSourceLabel : "";
             statusSourceLabel = statusSourceLabel != null ? statusSourceLabel : "";
             warnings = warnings != null ? List.copyOf(warnings) : List.of();
+        }
+
+        public SbasSyncResult(
+                Map<Integer, TleEntry> sbasTles,
+                Map<Integer, GeoOperatorUpdate> operatorUpdates,
+                List<SbasServiceNotice> notices,
+                List<SbasCorrectionSnapshot> emsSnapshots,
+                String tleSourceLabel,
+                String statusSourceLabel,
+                List<String> warnings,
+                boolean anySucceeded) {
+            this(
+                    sbasTles,
+                    operatorUpdates,
+                    notices,
+                    emsSnapshots,
+                    tleSourceLabel,
+                    statusSourceLabel,
+                    warnings,
+                    anySucceeded,
+                    notices != null && !notices.isEmpty());
         }
     }
 
@@ -140,6 +162,7 @@ public class SbasDataClient {
         List<String> statusLabels = new ArrayList<>();
         String tleSourceLabel = "";
         boolean anySucceeded = false;
+        boolean noticesUpdated = false;
 
         // 1. SBAS GEO TLEs
         if (!tleSources.isEmpty()) {
@@ -160,6 +183,7 @@ public class SbasDataClient {
                     if (used != null) {
                         statusLabels.add(used);
                         anySucceeded = true;
+                        noticesUpdated = true;
                     }
                 }
                 case SCOPE_WAAS -> {
@@ -196,7 +220,8 @@ public class SbasDataClient {
                 tleSourceLabel,
                 String.join(" + ", statusLabels),
                 warnings,
-                anySucceeded);
+                anySucceeded,
+                noticesUpdated);
     }
 
     /**
