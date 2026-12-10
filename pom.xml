@@ -181,6 +181,7 @@
     </dependencies>
 
     <build>
+        <finalName>${project.artifactId}</finalName>
         <plugins>
             <!-- Surefire Plugin for JUnit 5 unit tests -->
             <plugin>

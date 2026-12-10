@@ -62,7 +62,7 @@ NASA WorldWind Java (WWJ 2.2.1) and JogAmp JOGL (2.6.0) rely on native OpenGL bi
     --add-opens java.desktop/javax.swing=ALL-UNNAMED \
     --add-opens java.base/java.lang=ALL-UNNAMED \
     --add-opens java.base/java.nio=ALL-UNNAMED \
-    -jar target/joresattrak-0.1.jar
+    -jar target/joresattrak.jar
   ```
 
 ---
@@ -107,9 +107,9 @@ The launcher scripts (`JOreSatTrak_run.sh` and `JOreSatTrak_run.bat`) honor the 
 | `JORE_JAVA_HOME` | Path to preferred JDK home | `export JORE_JAVA_HOME=/usr/lib/jvm/java-21` | `set JORE_JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17` |
 | `JORE_JAVA_BIN` | Explicit path to `java` executable (overrides `JORE_JAVA_HOME`) | `export JORE_JAVA_BIN=/opt/jdk-21/bin/java` | `set JORE_JAVA_BIN=C:\Java\jdk-17\bin\java.exe` |
 | `JORE_JVM_OPTS` | Extra flags passed to the JVM | `export JORE_JVM_OPTS="-Xmx2g"` | `set JORE_JVM_OPTS=-Xmx2g` |
-| `JORE_JAR` | Custom path to packaged JAR | `export JORE_JAR=target/joresattrak-0.1.jar` | `set JORE_JAR=target\joresattrak-0.1.jar` |
+| `JORE_JAR` | Custom path to packaged JAR | `export JORE_JAR=target/joresattrak.jar` | `set JORE_JAR=target\joresattrak.jar` |
 
 On Linux / Windows, you can also launch the JAR directly:
 ```bash
-java -jar target/joresattrak-0.1.jar
+java -jar target/joresattrak.jar
 ```

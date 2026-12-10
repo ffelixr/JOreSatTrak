@@ -7,7 +7,7 @@ rem
 rem Customization Environment Variables:
 rem   - JORE_JAVA_HOME : Path to JDK directory (e.g., C:\Program Files\Eclipse Adoptium\jdk-17)
 rem   - JORE_JAVA_BIN  : Explicit path to java.exe binary (overrides JORE_JAVA_HOME)
-rem   - JORE_JAR       : Path to JOreSatTrak JAR (defaults to target\joresattrak-0.1.jar)
+rem   - JORE_JAR       : Path to JOreSatTrak JAR (defaults to target\joresattrak.jar)
 rem   - JORE_JVM_OPTS  : Additional JVM options (e.g., -Xmx2g)
 rem -----------------------------------------------------------------------------
 
@@ -29,7 +29,7 @@ rem Resolve JAR file path
 if defined JORE_JAR (
     set "JAR_FILE=%JORE_JAR%"
 ) else (
-    set "JAR_FILE=%SCRIPT_DIR%target\joresattrak-0.1.jar"
+    set "JAR_FILE=%SCRIPT_DIR%target\joresattrak.jar"
 )
 
 if not exist "%JAR_FILE%" (
