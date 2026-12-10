@@ -2,39 +2,6 @@
 
 <img src="graphics_source/JOreSatTrak_logo.png" alt="JOreSatTrak Logo" width="240">
 
-**JOreSatTrak** is an open-source satellite tracking, orbit propagation, and visualization application. It is an independent fork of the original **[JSatTrak](http://www.gano.name/shawn/JSatTrak)** application created by **Shawn E. Gano**, modernized to integrate the **[Orekit](https://www.orekit.org/)** space dynamics library alongside modern Java tooling.
-
----
-
-## Notice & Fork Disclaimer
-
-* **Original Author & Project:** JSatTrak was originally conceived, designed, and developed by **Shawn E. Gano** (Copyright 2007–2018).
-* **Fork & Integration:** This project is an independent fork maintained by Fernando Felix-Redondo (`name.ffelixr`) and contributors. It is **not** endorsed by, affiliated with, or an official release of Shawn E. Gano, CS GROUP (Orekit maintainers), or NASA.
-* **Orekit Integration:** Integrates [Orekit](https://www.orekit.org/) (CS GROUP and contributors, Apache 2.0 license) for advanced, high-fidelity orbit propagation and astrodynamics.
-
----
-
-## License
-
-This software is distributed under the terms of the **Apache License, Version 2.0**.
-See [LICENSE](LICENSE) for the full license text.
-
-Third-party software libraries and their respective copyright notices and licenses are documented in [NOTICE](NOTICE).
-
----
-
-## Key Features
-
-- **Multi-View 2D and 3D Visualization:** 2D ground track maps (custom Swing engine) and 3D interactive virtual globe powered by NASA WorldWind Java and JOGL.
-- **Orbit Propagation & Astrodynamics:**
-  - **Orekit Integration**: High-fidelity numerical and analytical orbit propagation powered by [Orekit](https://www.orekit.org/) 13.x and Hipparchus. Supports complex perturbation models including Earth gravity field harmonics (Holmes-Featherstone), atmospheric drag models (e.g. Harris-Priester), solar radiation pressure (SRP), third-body perturbations (Sun and Moon), and customizable numerical integrators.
-  - **SGP4 / SDP4 Analytical Propagation**: Real-time and offline propagation from Two-Line Element (TLE) sets with modernized Orekit TLE state modeling.
-  - **Coordinate Reference Frames**: Precise transformation across standard frames (GCRF/J2000, TEME, ITRF/ECEF, Topocentric AER, and Geodetic Lat/Lon/Alt) using IERS conventions.
-  - **Custom Satellite Modeling**: Scenario builder supporting Keplerian orbits, Cartesian state vectors, and user-defined force models.
-- **Coverage & Pass Prediction:** Ground station visibility, contact pass times, and satellite-to-satellite line-of-sight analysis.
-- **Custom Scripting:** BeanShell scripting console and embedded command server.
-- **Modern Look & Feel:** Integrated FlatLaf dark and light UI themes.
-
 ---
 
 ## Modernization & Enhancements
@@ -47,11 +14,13 @@ This fork introduces significant modernization over the original JSatTrak:
 4. **Modern Java Tooling**: Full Apache Maven build lifecycle targeting Java 17 (`maven.compiler.release=17`), deprecation cleanup, and compatibility with modern JDKs (Java 17, 21+).
 5. **2D Polar Projection Window**: Added a dedicated Azimuthal Equidistant 2D Polar Projection view (**Windows -> New 2D Polar Window**) supporting North Pole, South Pole, and Dual-Pole (North & South) modes, with vector landmass coastlines, concentric polar lat/lon grids, solar terminator shading, and continuous high-latitude ground track and footprint rendering across the poles and the $\pm 180^\circ$ meridian.
 6. **3D Ground Station-to-Satellite Viewport**: Added a first-person 3D observer camera mode (**Camera Following -> Ground Station to Sat** in 3D View Properties, or **3D GS->Sat View** in the Tracking Tool) that anchors the camera at a Ground Station and dynamically tracks a target Satellite with an antenna/telescope boresight HUD (reticle, cardinal compass markers, $0^\circ$ horizon and elevation-mask rings, live AER telemetry, horizon clamping, and interactive FOV zoom and angular offset controls).
-7. **Live Situational Awareness Hub**: Added an integrated **Live Awareness** workspace (`LiveAwarenessInternalFrame`) with configurable **Live Data Sources** (`LiveDataSourcesDialog`) and synchronized 2D, 2D Polar, and 3D map overlays:
+7. **Live Situational Awareness Hub**: Added an integrated **Live Awareness** workspace (`LiveAwarenessInternalFrame`) with configurable **Live Data Sources** (`LiveDataSourcesDialog`), atomic source-provenance transparency, offline training scenarios, and synchronized 2D, 2D Polar, and 3D WorldWind map overlays across six tabs:
    - **Upcoming Global Launches**: Live orbital launch feed (Launch Library 2), launch urgency tracking, clustered pad markers on map overlays, and payload TLE matching/import into the active satellite list.
-   - **GNSS Constellation Status**: Real-time satellite health and status monitoring across GNSS constellations (combining broadcast navigation health, operator advisories such as NAVCEN/GSC, and manual status overrides) with constellation map overlays.
-   - **GNSS Geometry & DOP**: Satellite skyplot visualization, GDOP/PDOP/HDOP/VDOP/TDOP time-series charts, and global 2D DOP heatmap overlays.
-   - **GNSS Reference Stations**: Reference station network catalog (IGS, NOAA CORS, BKG), RINEX observation loading with Single-Point Positioning (SPP) and C/N0 measurement inspection, and regional C/N0 interference anomaly scanning.
+   - **GNSS Constellation Status (Layer 1)**: Real-time satellite health and status monitoring across GPS, Galileo, GLONASS, and BeiDou (combining broadcast navigation health, operator advisories such as NAVCEN/GSC, and manual status overrides) with constellation and orbit-ring map overlays.
+   - **GNSS Geometry & DOP (Layer 2)**: Satellite skyplot visualization, GDOP/PDOP/HDOP/VDOP/TDOP time-series charts, and global 2D, 2D Polar, and 3D DOP heatmap overlays.
+   - **GNSS Reference Stations (Layer 3)**: Global reference station catalog (IGS, EUREF EPN, NOAA CORS), hourly/daily RINEX observation fetching (BKG, NOAA S3) or local import with Single-Point Positioning (SPP), multipath, cycle-slip, and C/N0 inspection, plus regional C/N0 interference anomaly scanning.
+   - **Ionosphere Conditions (Layer 4)**: Zero-login global VTEC, single-frequency range delay, and ΔTEC disturbance maps (NOAA SWPC GloTEC + CODE/BKG IONEX + optional NASA CDDIS IONEX & IGS Polar ROTI), NOAA SWPC space-weather indices (`Kp`, `Dst`, `F10.7`), observer IPP slant-TEC projection, dual-frequency RINEX ROTI, satellite DCB inspection, and offline Quiet/G4 Storm training scenarios.
+   - **SBAS Augmentation Systems (Layer 5)**: Regional augmentation awareness for **EGNOS**, **WAAS**, **MSAS**, **GAGAN**, and **SDCM** with live GEO tracking, EGNOS Service Centre & FAA WAAS status/service notices, RTCA DO-229 **Protection Levels (`HPL` / `VPL`)** against aviation Alert Limits (`NPA`, `APV-I`, `LPV-200`, `CAT-I`), CRC-24Q EMS message decoding (`MT 0–27`) & NMEA-0183 integrity log import, Layer 4 storm coupling, service coverage & RIMS/WRS map overlays, and offline EGNOS/WAAS training scenarios.
 
 ---
 
