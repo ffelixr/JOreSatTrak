@@ -75,6 +75,9 @@ Thumbs.db
 # JSatTrak temporary capture images
 temp_images/
 
+# My own tools
+make_release.sh
+
 # IA generated files
 docs/superpowers/*
 .superpowers/*
