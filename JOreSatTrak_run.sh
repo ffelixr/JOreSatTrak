@@ -12,14 +12,14 @@ set -e
 # Customization Environment Variables:
 #   - JORE_JAVA_HOME: Path to JDK directory (e.g., /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home)
 #   - JORE_JAVA_BIN : Explicit path to java binary (overrides JORE_JAVA_HOME)
-#   - JORE_JAR      : Path to JOreSatTrak JAR (defaults to target/joresattrak-0.1.jar)
+#   - JORE_JAR      : Path to JOreSatTrak JAR (defaults to target/joresattrak.jar)
 #   - JORE_JVM_OPTS : Additional JVM options (e.g., -Xmx2g)
 # -----------------------------------------------------------------------------
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-JAR_FILE="${JORE_JAR:-target/joresattrak-0.1.jar}"
+JAR_FILE="${JORE_JAR:-target/joresattrak.jar}"
 
 if [ ! -f "$JAR_FILE" ]; then
   echo "Error: Application JAR not found at '$JAR_FILE'."

@@ -2,6 +2,25 @@
 
 <img src="graphics_source/JOreSatTrak_logo.png" alt="JOreSatTrak Logo" width="240">
 
+**JOreSatTrak** is an open-source satellite tracking, orbit propagation, and visualization application. It is an independent fork of the original **[JSatTrak]\([http://www.gano.name/shawn/JSatTrak)\*\*](http://www.gano.name/shawn/JSatTrak\)**) application created by **Shawn E. Gano**, modernized to integrate the **[Orekit]\([https://www.orekit.org/)\*\*](https://www.orekit.org/\)**) space dynamics library alongside modern Java tooling.
+
+---
+
+## Notice & Fork Disclaimer
+
+* **Original Author & Project:** JSatTrak was originally conceived, designed, and developed by **Shawn E. Gano** (Copyright 2007–2018).
+* **Fork & Integration:** This project is an independent fork maintained by Fernando Felix-Redondo (`ffelixr.dev`) and contributors. It is **not** endorsed by, affiliated with, or an official release of Shawn E. Gano, CS GROUP (Orekit maintainers), or NASA.
+* **Orekit Integration:** Integrates [Orekit]\([https://www.orekit.org/](https://www.orekit.org/)) (CS GROUP and contributors, Apache 2.0 license) for advanced, high-fidelity orbit propagation and astrodynamics.
+
+---
+
+## License
+
+This software is distributed under the terms of the **Apache License, Version 2.0**.
+See [LICENSE](LICENSE) for the full license text.
+
+Third-party software libraries and their respective copyright notices and licenses are documented in [NOTICE](NOTICE).
+
 ---
 
 ## Modernization & Enhancements
@@ -62,7 +81,7 @@ NASA WorldWind Java (WWJ 2.2.1) and JogAmp JOGL (2.6.0) rely on native OpenGL bi
     --add-opens java.desktop/javax.swing=ALL-UNNAMED \
     --add-opens java.base/java.lang=ALL-UNNAMED \
     --add-opens java.base/java.nio=ALL-UNNAMED \
-    -jar target/joresattrak-0.1.jar
+    -jar target/joresattrak.jar
   ```
 
 ---
@@ -107,9 +126,9 @@ The launcher scripts (`JOreSatTrak_run.sh` and `JOreSatTrak_run.bat`) honor the 
 | `JORE_JAVA_HOME` | Path to preferred JDK home | `export JORE_JAVA_HOME=/usr/lib/jvm/java-21` | `set JORE_JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17` |
 | `JORE_JAVA_BIN` | Explicit path to `java` executable (overrides `JORE_JAVA_HOME`) | `export JORE_JAVA_BIN=/opt/jdk-21/bin/java` | `set JORE_JAVA_BIN=C:\Java\jdk-17\bin\java.exe` |
 | `JORE_JVM_OPTS` | Extra flags passed to the JVM | `export JORE_JVM_OPTS="-Xmx2g"` | `set JORE_JVM_OPTS=-Xmx2g` |
-| `JORE_JAR` | Custom path to packaged JAR | `export JORE_JAR=target/joresattrak-0.1.jar` | `set JORE_JAR=target\joresattrak-0.1.jar` |
+| `JORE_JAR` | Custom path to packaged JAR | `export JORE_JAR=target/joresattrak.jar` | `set JORE_JAR=target\joresattrak.jar` |
 
 On Linux / Windows, you can also launch the JAR directly:
 ```bash
-java -jar target/joresattrak-0.1.jar
+java -jar target/joresattrak.jar
 ```
