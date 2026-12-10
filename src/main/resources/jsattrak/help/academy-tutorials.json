@@ -1,0 +1,44 @@
+{
+  "baseUrl": "https://ffelixr.github.io/joresattrak-academy",
+  "homeLabel": "Academy home",
+  "gettingStartedLabel": "Getting started",
+  "gettingStartedPath": "/getting-started/",
+  "tracks": [
+    {
+      "id": "gnss-sbas",
+      "label": "GNSS & SBAS",
+      "overviewLabel": "Track overview",
+      "path": "/gnss-sbas/",
+      "tutorials": [
+        {
+          "slug": "01-gnss-fundamentals",
+          "label": "01 · GNSS fundamentals: orbits, signals and positioning"
+        },
+        {
+          "slug": "02-constellations-and-status",
+          "label": "02 · GNSS constellations and their status"
+        },
+        {
+          "slug": "03-geometry-and-dop",
+          "label": "03 · Satellite geometry and dilution of precision (DOP)"
+        },
+        {
+          "slug": "04-reference-stations",
+          "label": "04 · Reference stations and networks"
+        },
+        {
+          "slug": "05-ionosphere",
+          "label": "05 · The ionosphere and its effect on GNSS"
+        },
+        {
+          "slug": "06-sbas-fundamentals",
+          "label": "06 · SBAS fundamentals: EGNOS, WAAS and others"
+        },
+        {
+          "slug": "07-sbas-corrections-and-integrity",
+          "label": "07 · SBAS corrections, integrity and protection levels"
+        }
+      ]
+    }
+  ]
+}

@@ -1334,6 +1334,9 @@ public class JSatTrak extends javax.swing.JFrame implements InternalFrameListene
 
         helpMenu.setText("Help"); // NOI18N
 
+        helpMenu.add(jsattrak.help.AcademyTutorialsMenuBuilder.buildDefaultTutorialsMenu(this));
+        helpMenu.addSeparator();
+
         sysPropsMenuItem.setText("System Properties..."); // NOI18N
         sysPropsMenuItem.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
