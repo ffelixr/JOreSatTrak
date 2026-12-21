@@ -75,6 +75,9 @@ Thumbs.db
 # JSatTrak temporary capture images
 temp_images/
 
+# Cache files changing with each execution
+data/groundstations/groundstations_launches.csv
+
 # My own tools
 make_release.sh
 
