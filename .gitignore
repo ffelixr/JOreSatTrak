@@ -72,6 +72,9 @@ out/
 ehthumbs.db
 Thumbs.db
 
+# Cache files changing with each execution
+data/groundstations/groundstations_launches.csv
+
 # JSatTrak temporary capture images
 temp_images/
 
