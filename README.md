@@ -132,3 +132,8 @@ On Linux / Windows, you can also launch the JAR directly:
 ```bash
 java -jar target/joresattrak.jar
 ```
+
+## Support this project
+This software is free software and open source. It is a personal project. If you find it useful and want to help me to pay the coffee for night coding sessions, AI and GitHub accounts, you can do it via PayPal:
+
+[Donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=5C7PTF7QFEF82)
