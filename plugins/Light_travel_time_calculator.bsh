@@ -1,0 +1,26 @@
+// Fernando Félix-Redondo (ffelixr@gmail.com)
+// 20 Dic 2026
+// JSatTrak Plugin
+// 
+
+// Speed of light in vacuum (m/s)
+speedOfLight = 299792458.0;
+
+// Create a input box to get the slant range value from the user
+String slantRangeStr = JOptionPane.showInputDialog("Enter the slant range value in meters (m):", "5000");
+
+// Make the calculation and show the results to the user.
+if (slantRangeStr != null) {
+    double slantRange = Double.parseDouble(slantRangeStr);
+    double lightTravelTime = slantRange / speedOfLight;
+    if (lightTravelTime > 1) {
+        JOptionPane.showMessageDialog(null, "Light travel time: " + lightTravelTime + " seconds");
+    } 
+    else if (lightTravelTime > 0.001) {
+        JOptionPane.showMessageDialog(null, "Light travel time: " + lightTravelTime * 1000 + " milliseconds");
+    } else if (lightTravelTime > 0.000001) {
+        JOptionPane.showMessageDialog(null, "Light travel time: " + lightTravelTime * 1000000 + " microseconds");
+    } else if (lightTravelTime > 0.000000001) {
+        JOptionPane.showMessageDialog(null, "Light travel time: " + lightTravelTime * 1000000000 + " nanoseconds");
+    }
+}
